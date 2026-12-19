@@ -1,0 +1,62 @@
+{
+  "flights": [
+    { "id": "FL-101", "flightCode": "AT204", "airline": "Royal Air Maroc", "airport": "CMN", "destination": "CDG", "gate": "B14", "delayMin": 5, "seats": 168, "status": "Embarquement" },
+    { "id": "FL-102", "flightCode": "AT512", "airline": "Royal Air Maroc", "airport": "RAK", "destination": "ORY", "gate": "A03", "delayMin": 22, "seats": 186, "status": "Retardé" },
+    { "id": "FL-103", "flightCode": "FR6721", "airline": "Ryanair", "airport": "AGA", "destination": "STN", "gate": "C02", "delayMin": 0, "seats": 189, "status": "À l'heure" },
+    { "id": "FL-104", "flightCode": "AF1096", "airline": "Air France", "airport": "CMN", "destination": "CDG", "gate": "B10", "delayMin": 12, "seats": 174, "status": "À l'heure" },
+    { "id": "FL-105", "flightCode": "TO3402", "airline": "Transavia", "airport": "RAK", "destination": "LYS", "gate": "A07", "delayMin": 38, "seats": 189, "status": "Retardé" },
+    { "id": "FL-106", "flightCode": "EK751", "airline": "Emirates", "airport": "CMN", "destination": "DXB", "gate": "B18", "delayMin": 8, "seats": 354, "status": "Embarquement" },
+    { "id": "FL-107", "flightCode": "VY8341", "airline": "Vueling", "airport": "AGA", "destination": "BCN", "gate": "C05", "delayMin": 0, "seats": 180, "status": "À l'heure" },
+    { "id": "FL-108", "flightCode": "AT740", "airline": "Royal Air Maroc", "airport": "CMN", "destination": "MAD", "gate": "B06", "delayMin": 45, "seats": 156, "status": "Retardé" },
+    { "id": "FL-109", "flightCode": "U24812", "airline": "easyJet", "airport": "RAK", "destination": "LGW", "gate": "A09", "delayMin": 4, "seats": 156, "status": "À l'heure" },
+    { "id": "FL-110", "flightCode": "QR1397", "airline": "Qatar Airways", "airport": "CMN", "destination": "DOH", "gate": "B20", "delayMin": 0, "seats": 254, "status": "Décollé" },
+    { "id": "FL-111", "flightCode": "TP1462", "airline": "TAP Air Portugal", "airport": "AGA", "destination": "LIS", "gate": "C01", "delayMin": 19, "seats": 144, "status": "Retardé" },
+    { "id": "FL-112", "flightCode": "AT402", "airline": "Royal Air Maroc", "airport": "RAK", "destination": "CMN", "gate": "A01", "delayMin": 0, "seats": 156, "status": "Décollé" }
+  ],
+  "gates": [
+    { "id": "GT-01", "code": "B14", "airport": "CMN", "terminal": "T1", "capacity": 220, "status": "Occupée" },
+    { "id": "GT-02", "code": "B10", "airport": "CMN", "terminal": "T1", "capacity": 190, "status": "Disponible" },
+    { "id": "GT-03", "code": "B18", "airport": "CMN", "terminal": "T2", "capacity": 380, "status": "Occupée" },
+    { "id": "GT-04", "code": "B06", "airport": "CMN", "terminal": "T1", "capacity": 180, "status": "Maintenance" },
+    { "id": "GT-05", "code": "A03", "airport": "RAK", "terminal": "T1", "capacity": 200, "status": "Occupée" },
+    { "id": "GT-06", "code": "A07", "airport": "RAK", "terminal": "T1", "capacity": 200, "status": "Disponible" },
+    { "id": "GT-07", "code": "A09", "airport": "RAK", "terminal": "T2", "capacity": 190, "status": "Disponible" },
+    { "id": "GT-08", "code": "C02", "airport": "AGA", "terminal": "T1", "capacity": 200, "status": "Occupée" },
+    { "id": "GT-09", "code": "C05", "airport": "AGA", "terminal": "T1", "capacity": 190, "status": "Disponible" },
+    { "id": "GT-10", "code": "C01", "airport": "AGA", "terminal": "T1", "capacity": 160, "status": "Maintenance" }
+  ],
+  "aircraft": [
+    { "id": "AC-01", "registration": "CN-RGH", "model": "Boeing 737-800", "airport": "CMN", "seats": 168, "status": "En service" },
+    { "id": "AC-02", "registration": "CN-NMT", "model": "Boeing 787-9", "airport": "CMN", "seats": 302, "status": "En service" },
+    { "id": "AC-03", "registration": "F-GKXL", "model": "Airbus A320", "airport": "RAK", "seats": 174, "status": "En service" },
+    { "id": "AC-04", "registration": "EI-DHE", "model": "Boeing 737-800", "airport": "AGA", "seats": 189, "status": "Maintenance" },
+    { "id": "AC-05", "registration": "CN-RGY", "model": "Boeing 737 MAX 8", "airport": "CMN", "seats": 156, "status": "En service" },
+    { "id": "AC-06", "registration": "EC-MUP", "model": "Airbus A320neo", "airport": "RAK", "seats": 186, "status": "En service" },
+    { "id": "AC-07", "registration": "CS-TNN", "model": "Embraer E190", "airport": "AGA", "seats": 106, "status": "En service" },
+    { "id": "AC-08", "registration": "A6-EOV", "model": "Airbus A380", "airport": "CMN", "seats": 517, "status": "En service" }
+  ],
+  "airlines": [
+    { "id": "AL-01", "iata": "AT", "name": "Royal Air Maroc", "hub": "CMN", "fleetSize": 54, "status": "Active" },
+    { "id": "AL-02", "iata": "FR", "name": "Ryanair", "hub": "RAK", "fleetSize": 310, "status": "Active" },
+    { "id": "AL-03", "iata": "AF", "name": "Air France", "hub": "CMN", "fleetSize": 215, "status": "Active" },
+    { "id": "AL-04", "iata": "TO", "name": "Transavia", "hub": "RAK", "fleetSize": 78, "status": "Active" },
+    { "id": "AL-05", "iata": "EK", "name": "Emirates", "hub": "CMN", "fleetSize": 260, "status": "Active" },
+    { "id": "AL-06", "iata": "VY", "name": "Vueling", "hub": "AGA", "fleetSize": 124, "status": "Active" }
+  ],
+  "crews": [
+    { "id": "CR-01", "code": "SOL-CMN-01", "zone": "T1 Est", "airport": "CMN", "shift": "Matin", "status": "Disponible" },
+    { "id": "CR-02", "code": "SOL-CMN-02", "zone": "T2 Ouest", "airport": "CMN", "shift": "Après-midi", "status": "En intervention" },
+    { "id": "CR-03", "code": "SOL-RAK-01", "zone": "Piste A", "airport": "RAK", "shift": "Matin", "status": "Disponible" },
+    { "id": "CR-04", "code": "SOL-RAK-02", "zone": "Piste B", "airport": "RAK", "shift": "Nuit", "status": "En intervention" },
+    { "id": "CR-05", "code": "SOL-AGA-01", "zone": "Zone Cargo", "airport": "AGA", "shift": "Matin", "status": "Disponible" },
+    { "id": "CR-06", "code": "SOL-AGA-02", "zone": "Portes C", "airport": "AGA", "shift": "Après-midi", "status": "Indisponible" }
+  ],
+  "incidents": [
+    { "id": "INC-01", "flightCode": "AT512", "airport": "RAK", "cause": "Météo", "delayMin": 22, "status": "Ouvert" },
+    { "id": "INC-02", "flightCode": "TO3402", "airport": "RAK", "cause": "Technique", "delayMin": 38, "status": "Ouvert" },
+    { "id": "INC-03", "flightCode": "AT740", "airport": "CMN", "cause": "Sûreté", "delayMin": 45, "status": "Ouvert" },
+    { "id": "INC-04", "flightCode": "TP1462", "airport": "AGA", "cause": "Rotation", "delayMin": 19, "status": "Résolu" },
+    { "id": "INC-05", "flightCode": "AF1096", "airport": "CMN", "cause": "Météo", "delayMin": 12, "status": "Résolu" },
+    { "id": "INC-06", "flightCode": "EK751", "airport": "CMN", "cause": "Technique", "delayMin": 8, "status": "Résolu" }
+  ]
+}

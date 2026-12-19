@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONDA Back-Office - Gestion aéroportuaire</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+  <!-- Page de connexion -->
+  <section id="login-view" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-icon"><i class="fa-solid fa-plane-departure"></i></div>
+        <div>
+          <h1>ONDA Back-Office</h1>
+          <p>Gestion des opérations aéroportuaires</p>
+        </div>
+      </div>
+
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="login-email">Adresse e-mail</label>
+          <input type="email" id="login-email" name="email" placeholder="exemple@app.com" />
+          <small class="field-error" id="email-error"></small>
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Mot de passe</label>
+          <input type="password" id="login-password" name="password" placeholder="Votre mot de passe" />
+          <small class="field-error" id="password-error"></small>
+        </div>
+
+        <div id="login-alert" class="alert alert-error hidden"></div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          <i class="fa-solid fa-right-to-bracket"></i> Se connecter
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-icon sm"><i class="fa-solid fa-plane-departure"></i></div>
+        <span class="sidebar-title">ONDA Ops</span>
+        <button type="button" id="close-sidebar-btn" class="icon-btn mobile-only" title="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Accueil</div>
+        <button type="button" class="nav-link active" data-route="dashboard">
+          <i class="fa-solid fa-chart-pie"></i>
+          <span>Tableau de bord</span>
+        </button>
+
+        <div class="nav-section-label">Gestion</div>
+        <button type="button" class="nav-link" data-route="flights">
+          <i class="fa-solid fa-plane"></i>
+          <span>Vols</span>
+        </button>
+        <button type="button" class="nav-link" data-route="gates">
+          <i class="fa-solid fa-door-open"></i>
+          <span>Portes d'embarquement</span>
+        </button>
+        <button type="button" class="nav-link" data-route="aircraft">
+          <i class="fa-solid fa-plane-up"></i>
+          <span>Aéronefs</span>
+        </button>
+        <button type="button" class="nav-link" data-route="airlines">
+          <i class="fa-solid fa-building"></i>
+          <span>Compagnies aériennes</span>
+        </button>
+        <button type="button" class="nav-link" data-route="crews">
+          <i class="fa-solid fa-users"></i>
+          <span>Équipes sol</span>
+        </button>
+        <button type="button" class="nav-link" data-route="incidents">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Incidents &amp; Retards</span>
+        </button>
+      </nav>
+    </aside>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <div class="main-column">
+      <!-- Barre de navigation supérieure -->
+      <header class="navbar">
+        <div class="navbar-left">
+          <button type="button" id="toggle-sidebar-btn" class="icon-btn" title="Menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <span class="app-name">ONDA Airport Back-Office</span>
+        </div>
+
+        <div class="navbar-right">
+          <div class="user-info">
+            <i class="fa-solid fa-circle-user"></i>
+            <span id="current-user-name">Opérateur</span>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-danger btn-sm">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Déconnexion</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- Vue Dashboard -->
+        <section id="dashboard-view" class="view-section">
+          <div class="view-header">
+            <div>
+              <h2>Tableau de bord</h2>
+              <p class="subtitle">Suivi des aéroports CMN, RAK et AGA</p>
+            </div>
+          </div>
+
+          <!-- 3 indicateurs rapides (KPIs) -->
+          <div class="kpi-grid">
+            <article class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Vols programmés</span>
+                <span class="kpi-icon blue"><i class="fa-solid fa-plane-departure"></i></span>
+              </div>
+              <div class="kpi-value" id="kpi-total-flights">0</div>
+              <div><span class="badge blue" id="kpi-active-flights">0 actifs</span></div>
+            </article>
+
+            <article class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Occupation des portes</span>
+                <span class="kpi-icon green"><i class="fa-solid fa-door-closed"></i></span>
+              </div>
+              <div class="kpi-value" id="kpi-gate-occupancy">0%</div>
+              <div><span class="badge" id="kpi-gate-badge">0 / 0 portes occupées</span></div>
+            </article>
+
+            <article class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Incidents ouverts</span>
+                <span class="kpi-icon orange"><i class="fa-solid fa-triangle-exclamation"></i></span>
+              </div>
+              <div class="kpi-value" id="kpi-incidents">0</div>
+              <div><span class="badge orange" id="kpi-delay-avg">0 min moy.</span></div>
+            </article>
+          </div>
+
+          <!-- 6 graphiques -->
+          <div class="charts-grid">
+            <article class="card chart-card">
+              <h3>Répartition des vols par statut</h3>
+              <div class="chart-box"><canvas id="chart-1"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <h3>Vols et portes par aéroport</h3>
+              <div class="chart-box"><canvas id="chart-2"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <h3>Retards par vol (min)</h3>
+              <div class="chart-box"><canvas id="chart-3"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <h3>Causes des incidents</h3>
+              <div class="chart-box"><canvas id="chart-4"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <h3>Sièges vs retard</h3>
+              <div class="chart-box"><canvas id="chart-5"></canvas></div>
+            </article>
+
+            <article class="card chart-card">
+              <h3>Durée des retards</h3>
+              <div class="chart-box"><canvas id="chart-6"></canvas></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Vue CRUD -->
+        <section id="crud-view" class="view-section hidden">
+          <div class="view-header">
+            <div>
+              <h2 id="crud-title">Entité</h2>
+              <p class="subtitle" id="crud-subtitle">Liste des enregistrements</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="export-csv-btn" class="btn btn-secondary">
+                <i class="fa-solid fa-file-csv"></i> Exporter CSV
+              </button>
+              <button type="button" id="open-create-btn" class="btn btn-primary">
+                <i class="fa-solid fa-plus"></i> Ajouter
+              </button>
+            </div>
+          </div>
+
+          <div class="card toolbar-card">
+            <div class="toolbar-row">
+              <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="search" id="crud-search" placeholder="Rechercher..." />
+              </div>
+
+              <div class="filters-group">
+                <select id="crud-filter-1" class="select-control"></select>
+                <select id="crud-filter-2" class="select-control"></select>
+                <select id="crud-page-size" class="select-control">
+                  <option value="10">10 lignes</option>
+                  <option value="25">25 lignes</option>
+                  <option value="50">50 lignes</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead id="crud-thead"></thead>
+                <tbody id="crud-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination-bar">
+              <span id="pagination-info" class="pagination-info">Affichage 0–0 sur 0</span>
+              <div class="pagination-controls">
+                <button type="button" id="prev-page-btn" class="btn btn-secondary btn-sm">Précédent</button>
+                <span id="page-indicator" class="page-indicator">Page 1 / 1</span>
+                <button type="button" id="next-page-btn" class="btn btn-secondary btn-sm">Suivant</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modale ajout / modification -->
+  <div id="form-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="form-modal-title">Formulaire</h3>
+        <button type="button" class="icon-btn" id="close-form-modal" title="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="entity-form" novalidate>
+        <div id="entity-form-fields" class="modal-body form-grid"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancel-form-btn">Annuler</button>
+          <button type="submit" class="btn btn-primary" id="save-entity-btn">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale détails -->
+  <div id="detail-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="detail-modal-title">Détails</h3>
+        <button type="button" class="icon-btn" id="close-detail-modal" title="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="detail-modal-body" class="modal-body detail-list"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="close-detail-btn">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale confirmation suppression -->
+  <div id="delete-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="delete-modal-title">Confirmer la suppression</h3>
+        <button type="button" class="icon-btn" id="close-delete-modal" title="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-confirm-text">Voulez-vous vraiment supprimer cet élément ?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="cancel-delete-btn">Annuler</button>
+        <button type="button" class="btn btn-danger" id="confirm-delete-btn">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
