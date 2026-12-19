@@ -49,6 +49,11 @@ export function authenticateUser(email, password) {
   return { ok: true, user: sessionUser };
 }
 
+export function isValidEmail(email) {
+  const cleanEmail = String(email || '').trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail);
+}
+
 export function logoutUser() {
   clearSession();
 }

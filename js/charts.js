@@ -22,17 +22,23 @@ function createChart(canvasId, config) {
 function countByField(list, field, value) {
   let count = 0;
   for (let i = 0; i < list.length; i++) {
-    if (list[i][field] === value) {
+    if (list[i] && list[i][field] === value) {
       count++;
     }
   }
   return count;
 }
 
+function safeNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
 export function renderDashboard(data) {
-  const flights = data.flights || [];
-  const gates = data.gates || [];
-  const incidents = data.incidents || [];
+  const source = data && typeof data === 'object' ? data : {};
+  const flights = Array.isArray(source.flights) ? source.flights.filter(Boolean) : [];
+  const gates = Array.isArray(source.gates) ? source.gates.filter(Boolean) : [];
+  const incidents = Array.isArray(source.incidents) ? source.incidents.filter(Boolean) : [];
 
   // KPI 1 : nombre de vols
   const totalFlights = flights.length;
@@ -42,7 +48,7 @@ export function renderDashboard(data) {
     if (flights[i].status !== 'Décollé') {
       activeFlights++;
     }
-    totalDelay += Number(flights[i].delayMin) || 0;
+    totalDelay += safeNumber(flights[i].delayMin);
   }
 
   // KPI 2 : occupation des portes
@@ -124,10 +130,10 @@ export function renderDashboard(data) {
   createChart('chart-3', {
     type: 'line',
     data: {
-      labels: flights.map(function (f) { return f.flightCode; }),
+      labels: flights.map(function (f) { return String(f.flightCode || ''); }),
       datasets: [{
         label: 'Retard (min)',
-        data: flights.map(function (f) { return Number(f.delayMin) || 0; }),
+        data: flights.map(function (f) { return safeNumber(f.delayMin); }),
         borderColor: BLUE,
         backgroundColor: 'rgba(11, 83, 148, 0.12)',
         tension: 0.3,
@@ -173,7 +179,7 @@ export function renderDashboard(data) {
       datasets: [{
         label: 'Vols',
         data: flights.map(function (f) {
-          return { x: Number(f.seats) || 0, y: Number(f.delayMin) || 0 };
+          return { x: safeNumber(f.seats), y: safeNumber(f.delayMin) };
         }),
         backgroundColor: GREEN,
         pointRadius: 5
@@ -202,7 +208,7 @@ export function renderDashboard(data) {
   const tranches = ['0 min', '1–15 min', '16–30 min', '31+ min'];
   const valeurs = [0, 0, 0, 0];
   for (let i = 0; i < flights.length; i++) {
-    const d = Number(flights[i].delayMin) || 0;
+    const d = Math.max(0, safeNumber(flights[i].delayMin));
     if (d === 0) valeurs[0]++;
     else if (d <= 15) valeurs[1]++;
     else if (d <= 30) valeurs[2]++;

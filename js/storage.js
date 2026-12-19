@@ -2,69 +2,43 @@
 const STORAGE_KEY = 'onda_backoffice_data';
 const SESSION_KEY = 'onda_backoffice_session';
 
-// Données minimales si le fichier JSON ne se charge pas
-const DEFAULT_DATA = {
-  flights: [
-    { id: 'FL-101', flightCode: 'AT204', airline: 'Royal Air Maroc', airport: 'CMN', destination: 'CDG', gate: 'B14', delayMin: 5, seats: 168, status: 'Embarquement' }
-  ],
-  gates: [
-    { id: 'GT-01', code: 'B14', airport: 'CMN', terminal: 'T1', capacity: 220, status: 'Occupée' }
-  ],
-  aircraft: [
-    { id: 'AC-01', registration: 'CN-RGH', model: 'Boeing 737-800', airport: 'CMN', seats: 168, status: 'En service' }
-  ],
-  airlines: [
-    { id: 'AL-01', iata: 'AT', name: 'Royal Air Maroc', hub: 'CMN', fleetSize: 54, status: 'Active' }
-  ],
-  crews: [
-    { id: 'CR-01', code: 'SOL-CMN-01', zone: 'T1 Est', airport: 'CMN', shift: 'Matin', status: 'Disponible' }
-  ],
-  incidents: [
-    { id: 'INC-01', flightCode: 'AT512', airport: 'RAK', cause: 'Météo', delayMin: 22, status: 'Ouvert' }
-  ]
-};
+const ENTITY_KEYS = ['flights', 'gates', 'aircraft', 'airlines', 'crews', 'incidents'];
 
 export async function loadInitialData() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
+    let data = null;
     try {
-      const data = JSON.parse(saved);
-      if (data && typeof data === 'object') {
-        for (const key of Object.keys(DEFAULT_DATA)) {
-          if (!Array.isArray(data[key])) {
-            data[key] = JSON.parse(JSON.stringify(DEFAULT_DATA[key]));
-          }
-        }
-        saveData(data);
-        return data;
-      }
-    } catch (err) {
+      data = JSON.parse(saved);
+    } catch (error) {
       localStorage.removeItem(STORAGE_KEY);
     }
+    if (data && typeof data === 'object' &&
+        ENTITY_KEYS.every(function (key) { return Array.isArray(data[key]); })) {
+      return data;
+    }
+    localStorage.removeItem(STORAGE_KEY);
   }
 
-  try {
-    const response = await fetch('./data/seed-data.json');
-    if (!response.ok) {
-      throw new Error('Impossible de charger seed-data.json');
-    }
-    const data = await response.json();
-    saveData(data);
-    return data;
-  } catch (err) {
-    const copy = JSON.parse(JSON.stringify(DEFAULT_DATA));
-    saveData(copy);
-    return copy;
+  const response = await fetch('./data/seed-data.json');
+  if (!response.ok) {
+    throw new Error('Impossible de charger seed-data.json (HTTP ' + response.status + ').');
   }
+  const data = await response.json();
+  if (!data || !ENTITY_KEYS.every(function (key) { return Array.isArray(data[key]); })) {
+    throw new Error('Le fichier seed-data.json ne contient pas les six listes attendues.');
+  }
+  saveData(data);
+  return data;
 }
 
 export function saveData(data) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    return true;
-  } catch (err) {
-    return false;
-  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+export async function resetInitialData() {
+  localStorage.removeItem(STORAGE_KEY);
+  return loadInitialData();
 }
 
 export function getSession() {
@@ -72,7 +46,7 @@ export function getSession() {
   if (!raw) return null;
   try {
     const user = JSON.parse(raw);
-    if (!user || !user.email || !user.name || !user.role) {
+    if (!user || !user.email || !user.name || !['ADMIN', 'OPERATOR'].includes(user.role)) {
       clearSession();
       return null;
     }

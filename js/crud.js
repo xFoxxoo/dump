@@ -6,6 +6,7 @@ export const ENTITY_CONFIGS = {
     subtitle: 'Liste des vols programmés',
     idPrefix: 'FL',
     csvFilename: 'onda_vols.csv',
+    uniqueFields: ['flightCode'],
     defaultSort: { field: 'flightCode', direction: 'asc' },
     columns: [
       { key: 'flightCode', label: 'Vol' },
@@ -39,6 +40,7 @@ export const ENTITY_CONFIGS = {
     subtitle: 'Gestion des portes et terminaux',
     idPrefix: 'GT',
     csvFilename: 'onda_portes.csv',
+    uniqueFields: ['code'],
     defaultSort: { field: 'code', direction: 'asc' },
     columns: [
       { key: 'code', label: 'Porte' },
@@ -66,6 +68,7 @@ export const ENTITY_CONFIGS = {
     subtitle: 'Suivi de la flotte et des appareils',
     idPrefix: 'AC',
     csvFilename: 'onda_aeronefs.csv',
+    uniqueFields: ['registration'],
     defaultSort: { field: 'registration', direction: 'asc' },
     columns: [
       { key: 'registration', label: 'Immatriculation' },
@@ -93,6 +96,7 @@ export const ENTITY_CONFIGS = {
     subtitle: 'Compagnies partenaires des aéroports ONDA',
     idPrefix: 'AL',
     csvFilename: 'onda_compagnies.csv',
+    uniqueFields: ['iata', 'name'],
     defaultSort: { field: 'name', direction: 'asc' },
     columns: [
       { key: 'iata', label: 'Code IATA' },
@@ -120,6 +124,7 @@ export const ENTITY_CONFIGS = {
     subtitle: 'Gestion des équipes et vacations',
     idPrefix: 'CR',
     csvFilename: 'onda_equipes_sol.csv',
+    uniqueFields: ['code'],
     defaultSort: { field: 'code', direction: 'asc' },
     columns: [
       { key: 'code', label: 'Code' },
@@ -147,6 +152,7 @@ export const ENTITY_CONFIGS = {
     subtitle: 'Suivi des incidents déclarés',
     idPrefix: 'INC',
     csvFilename: 'onda_incidents.csv',
+    uniqueFields: [],
     defaultSort: { field: 'id', direction: 'desc' },
     columns: [
       { key: 'id', label: 'Réf.' },
@@ -173,6 +179,14 @@ export const ENTITY_CONFIGS = {
 export function getBadgeClass(value) {
   const v = String(value || '').toLowerCase();
   if (
+    v.indexOf('occupée') !== -1 ||
+    v.indexOf('indisponible') !== -1 ||
+    v.indexOf('immobilisé') !== -1 ||
+    v.indexOf('suspendue') !== -1
+  ) {
+    return 'badge red';
+  }
+  if (
     v.indexOf("à l'heure") !== -1 ||
     v.indexOf('disponible') !== -1 ||
     v.indexOf('en service') !== -1 ||
@@ -187,14 +201,6 @@ export function getBadgeClass(value) {
   }
   if (v.indexOf('retard') !== -1 || v.indexOf('maintenance') !== -1 || v.indexOf('ouvert') !== -1) {
     return 'badge orange';
-  }
-  if (
-    v.indexOf('occupée') !== -1 ||
-    v.indexOf('indisponible') !== -1 ||
-    v.indexOf('immobilisé') !== -1 ||
-    v.indexOf('suspendue') !== -1
-  ) {
-    return 'badge red';
   }
   return 'badge';
 }
@@ -267,20 +273,30 @@ export function paginateRecords(records, page, pageSize) {
 }
 
 export function generateNextId(records, prefix) {
-  let maxNum = 100;
+  let maxNum = 0;
+  let padding = 0;
   for (let i = 0; i < records.length; i++) {
     const id = String(records[i].id || '');
-    const parts = id.split('-');
-    const num = parseInt(parts[parts.length - 1], 10);
-    if (!isNaN(num) && num > maxNum) {
+    const match = id.match(new RegExp('^' + prefix + '-(\\d+)$'));
+    if (!match) continue;
+    const num = Number(match[1]);
+    padding = Math.max(padding, match[1].length);
+    if (Number.isInteger(num) && num > maxNum) {
       maxNum = num;
     }
   }
-  return prefix + '-' + (maxNum + 1);
+  let nextNum = maxNum + 1;
+  let nextId = prefix + '-' + String(nextNum).padStart(padding, '0');
+  while (records.some(function (record) { return record.id === nextId; })) {
+    nextNum++;
+    nextId = prefix + '-' + String(nextNum).padStart(padding, '0');
+  }
+  return nextId;
 }
 
-export function validateEntityForm(config, formData) {
+export function validateEntityForm(config, formData, records, editingId) {
   const errors = {};
+  const existingRecords = Array.isArray(records) ? records : [];
 
   for (let i = 0; i < config.fields.length; i++) {
     const field = config.fields[i];
@@ -296,11 +312,25 @@ export function validateEntityForm(config, formData) {
       const num = Number(raw);
       if (text === '' || isNaN(num)) {
         errors[field.name] = 'Veuillez entrer un nombre valide.';
+      } else if (!Number.isFinite(num) || !Number.isInteger(num)) {
+        errors[field.name] = 'Veuillez entrer un nombre entier valide.';
       } else if (field.min !== undefined && num < field.min) {
         errors[field.name] = 'Minimum autorisé : ' + field.min + '.';
       } else if (field.max !== undefined && num > field.max) {
         errors[field.name] = 'Maximum autorisé : ' + field.max + '.';
       }
+    } else if (field.type === 'select' && !field.options.includes(text)) {
+      errors[field.name] = 'Veuillez sélectionner une valeur valide.';
+    }
+  }
+
+  for (const fieldName of config.uniqueFields || []) {
+    const value = String(formData[fieldName] || '').trim().toLocaleLowerCase();
+    if (value && existingRecords.some(function (record) {
+      return record.id !== editingId &&
+        String(record[fieldName] || '').trim().toLocaleLowerCase() === value;
+    })) {
+      errors[fieldName] = 'Cette valeur existe déjà.';
     }
   }
 
@@ -313,11 +343,16 @@ export function validateEntityForm(config, formData) {
 export function exportRecordsToCsv(records, config) {
   const headers = ['id'];
   for (let i = 0; i < config.columns.length; i++) {
-    headers.push(config.columns[i].key);
+    if (config.columns[i].key !== 'id') {
+      headers.push(config.columns[i].key);
+    }
   }
 
   function escapeCsv(val) {
-    const text = val === undefined || val === null ? '' : String(val);
+    let text = val === undefined || val === null ? '' : String(val);
+    if (/^[\s]*[=+\-@]/.test(text)) {
+      text = "'" + text;
+    }
     return '"' + text.split('"').join('""') + '"';
   }
 
@@ -338,5 +373,5 @@ export function exportRecordsToCsv(records, config) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }

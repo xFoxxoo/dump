@@ -1,5 +1,5 @@
-import { loadInitialData, saveData } from './storage.js';
-import { getActiveUser, authenticateUser, logoutUser } from './auth.js';
+import { loadInitialData, resetInitialData, saveData } from './storage.js';
+import { getActiveUser, authenticateUser, isValidEmail, logoutUser } from './auth.js';
 import {
   ENTITY_CONFIGS,
   getBadgeClass,
@@ -36,6 +36,35 @@ function escapeHtml(text) {
     .replace(/'/g, '&#039;');
 }
 
+function showAppAlert(message, success) {
+  const alert = document.getElementById('app-alert');
+  alert.textContent = message;
+  alert.className = success ? 'alert alert-success' : 'alert alert-error';
+}
+
+function isAdmin() {
+  const user = getActiveUser();
+  return Boolean(user && user.role === 'ADMIN');
+}
+
+function requireAdmin() {
+  if (isAdmin()) return true;
+  showAppAlert('Mode lecture seule : cette action est réservée à l’administrateur.', false);
+  return false;
+}
+
+function persistData(nextData) {
+  try {
+    saveData(nextData);
+    appData.data = nextData;
+    document.getElementById('app-alert').classList.add('hidden');
+    return true;
+  } catch (error) {
+    showAppAlert('Impossible d’enregistrer les données localement. Vérifiez le stockage du navigateur puis réessayez.', false);
+    return false;
+  }
+}
+
 function setSidebarOpen(isOpen) {
   const sidebar = document.getElementById('sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
@@ -62,6 +91,7 @@ function updateAuthView() {
   loginView.classList.add('hidden');
   appShell.classList.remove('hidden');
   document.getElementById('current-user-name').textContent = user.name;
+  document.getElementById('reset-demo-btn').classList.toggle('hidden', user.role !== 'ADMIN');
   return true;
 }
 
@@ -107,6 +137,9 @@ function initEntityView(entityKey) {
   document.getElementById('crud-subtitle').textContent = config.subtitle;
   document.getElementById('crud-search').value = '';
   document.getElementById('crud-page-size').value = String(appData.crud.pageSize);
+  const readOnly = !isAdmin();
+  document.getElementById('crud-role-notice').classList.toggle('hidden', !readOnly);
+  document.getElementById('open-create-btn').disabled = readOnly;
 
   for (let i = 0; i < config.filters.length; i++) {
     const filterCfg = config.filters[i];
@@ -182,9 +215,11 @@ function renderTable() {
         '<td><div class="action-btns">' +
         '<button type="button" class="icon-btn" title="Voir détails" data-action="view" data-id="' + escapeHtml(item.id) + '">' +
         '<i class="fa-solid fa-eye"></i></button>' +
-        '<button type="button" class="icon-btn" title="Modifier" data-action="edit" data-id="' + escapeHtml(item.id) + '">' +
+        '<button type="button" class="icon-btn" title="Modifier" data-action="edit" data-id="' + escapeHtml(item.id) + '"' +
+        (isAdmin() ? '' : ' disabled') + '>' +
         '<i class="fa-solid fa-pen"></i></button>' +
-        '<button type="button" class="icon-btn" title="Supprimer" data-action="delete" data-id="' + escapeHtml(item.id) + '">' +
+        '<button type="button" class="icon-btn" title="Supprimer" data-action="delete" data-id="' + escapeHtml(item.id) + '"' +
+        (isAdmin() ? '' : ' disabled') + '>' +
         '<i class="fa-solid fa-trash"></i></button>' +
         '</div></td></tr>';
     }
@@ -226,7 +261,8 @@ function openFormModal(item) {
     html += '<label for="field-' + escapeHtml(field.name) + '">' + escapeHtml(field.label) + '</label>';
 
     if (field.type === 'select') {
-      html += '<select id="field-' + escapeHtml(field.name) + '" name="' + escapeHtml(field.name) + '">';
+      html += '<select id="field-' + escapeHtml(field.name) + '" name="' + escapeHtml(field.name) + '"' +
+        (field.required ? ' required' : '') + '>';
       for (let j = 0; j < field.options.length; j++) {
         const opt = field.options[j];
         const selected = String(value) === opt ? ' selected' : '';
@@ -237,8 +273,10 @@ function openFormModal(item) {
       const safeVal = escapeHtml(value);
       const minAttr = field.min !== undefined ? ' min="' + field.min + '"' : '';
       const maxAttr = field.max !== undefined ? ' max="' + field.max + '"' : '';
+      const stepAttr = field.type === 'number' ? ' step="1"' : '';
       html += '<input type="' + escapeHtml(field.type) + '" id="field-' + escapeHtml(field.name) + '" name="' + escapeHtml(field.name) +
-        '" value="' + safeVal + '" placeholder="' + escapeHtml(field.placeholder || '') + '"' + minAttr + maxAttr + ' />';
+        '" value="' + safeVal + '" placeholder="' + escapeHtml(field.placeholder || '') + '"' +
+        minAttr + maxAttr + stepAttr + (field.required ? ' required' : '') + ' />';
     }
 
     html += '<small class="field-error" id="err-' + escapeHtml(field.name) + '"></small>';
@@ -303,7 +341,7 @@ function bindEvents() {
     alertBox.classList.add('hidden');
 
     let valid = true;
-    if (emailInput.value.trim() === '' || emailInput.value.indexOf('@') === -1) {
+    if (!isValidEmail(emailInput.value)) {
       emailErr.textContent = 'Adresse e-mail obligatoire et valide.';
       emailInput.classList.add('input-invalid');
       valid = false;
@@ -329,6 +367,9 @@ function bindEvents() {
   // Déconnexion
   document.getElementById('logout-btn').addEventListener('click', function () {
     logoutUser();
+    closeFormModal();
+    closeDetailModal();
+    closeDeleteModal();
     updateAuthView();
   });
 
@@ -399,6 +440,7 @@ function bindEvents() {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const action = btn.dataset.action;
+    if ((action === 'edit' || action === 'delete') && !requireAdmin()) return;
     const id = btn.dataset.id;
     const list = appData.data[appData.crud.entityKey] || [];
 
@@ -418,6 +460,7 @@ function bindEvents() {
 
   // Ajout et export CSV
   document.getElementById('open-create-btn').addEventListener('click', function () {
+    if (!requireAdmin()) return;
     openFormModal(null);
   });
   document.getElementById('export-csv-btn').addEventListener('click', function () {
@@ -428,6 +471,7 @@ function bindEvents() {
   // Validation et sauvegarde du formulaire
   document.getElementById('entity-form').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (!requireAdmin()) return;
     const key = appData.crud.entityKey;
     const config = ENTITY_CONFIGS[key];
     const formData = {};
@@ -447,7 +491,8 @@ function bindEvents() {
       }
     }
 
-    const validation = validateEntityForm(config, formData);
+    const list = appData.data[key];
+    const validation = validateEntityForm(config, formData, list, appData.editingId);
     if (!validation.isValid) {
       const fieldNames = Object.keys(validation.errors);
       for (let i = 0; i < fieldNames.length; i++) {
@@ -460,22 +505,24 @@ function bindEvents() {
       return;
     }
 
-    const list = appData.data[key];
+    const updatedList = list.slice();
     if (appData.editingId) {
-      for (let i = 0; i < list.length; i++) {
-        if (list[i].id === appData.editingId) {
-          list[i] = Object.assign({}, list[i], formData);
+      for (let i = 0; i < updatedList.length; i++) {
+        if (updatedList[i].id === appData.editingId) {
+          updatedList[i] = Object.assign({}, updatedList[i], formData);
           break;
         }
       }
     } else {
-      const newRecord = Object.assign({ id: generateNextId(list, config.idPrefix) }, formData);
-      list.unshift(newRecord);
+      const newRecord = Object.assign({ id: generateNextId(updatedList, config.idPrefix) }, formData);
+      updatedList.unshift(newRecord);
     }
 
-    saveData(appData.data);
+    const nextData = Object.assign({}, appData.data, { [key]: updatedList });
+    if (!persistData(nextData)) return;
     closeFormModal();
     renderTable();
+    renderDashboard(appData.data);
   });
 
   // Fermeture des modales
@@ -486,20 +533,30 @@ function bindEvents() {
   document.getElementById('close-delete-modal').addEventListener('click', closeDeleteModal);
   document.getElementById('cancel-delete-btn').addEventListener('click', closeDeleteModal);
 
+  document.getElementById('reset-demo-btn').addEventListener('click', async function () {
+    if (!requireAdmin()) return;
+    if (!window.confirm('Réinitialiser toutes les données de démonstration ? Cette action est irréversible.')) return;
+    try {
+      appData.data = await resetInitialData();
+      document.getElementById('app-alert').classList.add('hidden');
+      navigateTo(appData.currentRoute);
+      showAppAlert('Les données de démonstration ont été réinitialisées.', true);
+    } catch (error) {
+      showAppAlert('Impossible de réinitialiser les données : ' + error.message, false);
+    }
+  });
+
   document.getElementById('confirm-delete-btn').addEventListener('click', function () {
+    if (!requireAdmin()) return;
     if (!appData.deletingId) return;
     const key = appData.crud.entityKey;
     const list = appData.data[key] || [];
-    const updated = [];
-    for (let i = 0; i < list.length; i++) {
-      if (list[i].id !== appData.deletingId) {
-        updated.push(list[i]);
-      }
-    }
-    appData.data[key] = updated;
-    saveData(appData.data);
+    const updated = list.filter(function (item) { return item.id !== appData.deletingId; });
+    const nextData = Object.assign({}, appData.data, { [key]: updated });
+    if (!persistData(nextData)) return;
     closeDeleteModal();
     renderTable();
+    renderDashboard(appData.data);
   });
 
   document.addEventListener('keydown', function (e) {
@@ -513,10 +570,17 @@ function bindEvents() {
 }
 
 async function init() {
-  appData.data = await loadInitialData();
   bindEvents();
-  if (updateAuthView()) {
-    navigateTo('dashboard');
+  try {
+    appData.data = await loadInitialData();
+    if (updateAuthView()) {
+      navigateTo('dashboard');
+    }
+  } catch (error) {
+    const alertBox = document.getElementById('login-alert');
+    alertBox.textContent = 'Erreur au chargement des données : ' + error.message;
+    alertBox.classList.remove('hidden');
+    document.querySelector('#login-form button[type="submit"]').disabled = true;
   }
 }
 

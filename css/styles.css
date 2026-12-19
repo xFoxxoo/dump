@@ -157,6 +157,18 @@ textarea:focus {
   color: var(--red);
 }
 
+.alert-success {
+  background: var(--green-light);
+  border: 1px solid #b7dfc7;
+  color: var(--green);
+}
+
+.role-notice {
+  color: var(--text-muted);
+  font-size: 12px;
+  max-width: 240px;
+}
+
 /* Boutons */
 .btn {
   display: inline-flex;

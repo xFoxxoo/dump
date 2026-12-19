@@ -106,6 +106,10 @@
             <i class="fa-solid fa-circle-user"></i>
             <span id="current-user-name">Opérateur</span>
           </div>
+          <button type="button" id="reset-demo-btn" class="btn btn-secondary btn-sm hidden">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Réinitialiser les données</span>
+          </button>
           <button type="button" id="logout-btn" class="btn btn-danger btn-sm">
             <i class="fa-solid fa-right-from-bracket"></i>
             <span>Déconnexion</span>
@@ -114,6 +118,7 @@
       </header>
 
       <main class="content-area">
+        <div id="app-alert" class="alert hidden" role="status" aria-live="polite"></div>
         <!-- Vue Dashboard -->
         <section id="dashboard-view" class="view-section">
           <div class="view-header">
@@ -195,6 +200,7 @@
               <p class="subtitle" id="crud-subtitle">Liste des enregistrements</p>
             </div>
             <div class="header-actions">
+              <span id="crud-role-notice" class="role-notice hidden">Mode lecture seule : les modifications sont réservées à l’administrateur.</span>
               <button type="button" id="export-csv-btn" class="btn btn-secondary">
                 <i class="fa-solid fa-file-csv"></i> Exporter CSV
               </button>
