@@ -7,9 +7,10 @@ import {
   paginateRecords,
   generateNextId,
   validateEntityForm,
+  getReferenceOptions,
   exportRecordsToCsv
 } from './crud.js';
-import { renderDashboard } from './charts.js';
+import { renderDashboard } from './dashboard.js';
 
 // État global de l'application
 const appData = {
@@ -163,8 +164,78 @@ function initEntityView(entityKey) {
 function getFilteredRecords() {
   const key = appData.crud.entityKey;
   const config = ENTITY_CONFIGS[key];
-  const records = appData.data[key] || [];
+  const records = (appData.data[key] || []).map(function (item) {
+    const relatedText = config.columns.filter(function (column) {
+      return column.reference;
+    }).map(function (column) {
+      return getColumnValue(key, item, column);
+    }).join(' ');
+    const record = Object.assign({}, item, { _relatedSearch: relatedText });
+    if (key === 'gates') {
+      record.status = getColumnValue(key, item, { key: 'status' });
+    }
+    return record;
+  });
   return filterAndSortRecords(records, config, appData.crud);
+}
+
+function getColumnValue(entityKey, item, column) {
+  if (column.reference) {
+    const related = (appData.data[column.reference.source] || []).find(function (record) {
+      return record.id === item[column.key];
+    });
+    if (!related) return 'Référence introuvable';
+    return column.reference.fields.map(function (field) {
+      return related[field] || '';
+    }).filter(Boolean).join(column.reference.separator || ' ');
+  }
+
+  if (entityKey === 'gates' && column.key === 'status') {
+    if (item.status === 'Maintenance') return 'Maintenance';
+    const occupied = (appData.data.flights || []).some(function (flight) {
+      return flight.gateId === item.id && flight.status !== 'Décollé';
+    });
+    return occupied ? 'Occupée' : 'Disponible';
+  }
+
+  return item[column.key] === undefined || item[column.key] === null ? '' : item[column.key];
+}
+
+function renderReferenceOptions(select, field, formValues) {
+  const options = getReferenceOptions(field, appData.data, formValues, appData.editingId);
+  const selectedValue = select.value;
+  select.innerHTML = '<option value="">Sélectionner...</option>';
+  options.forEach(function (option) {
+    const element = document.createElement('option');
+    element.value = option.value;
+    element.textContent = option.label;
+    select.appendChild(element);
+  });
+  select.value = options.some(function (option) { return option.value === selectedValue; })
+    ? selectedValue
+    : '';
+}
+
+function getDeleteBlockMessage(entityKey, item) {
+  let count = 0;
+  let message = '';
+  if (entityKey === 'airlines') {
+    count = (appData.data.flights || []).filter(function (flight) {
+      return flight.airlineId === item.id;
+    }).length;
+    message = 'Cette compagnie est utilisée par ' + count + ' vol(s).';
+  } else if (entityKey === 'gates') {
+    count = (appData.data.flights || []).filter(function (flight) {
+      return flight.gateId === item.id;
+    }).length;
+    message = 'Cette porte est référencée par ' + count + ' vol(s).';
+  } else if (entityKey === 'flights') {
+    count = (appData.data.incidents || []).filter(function (incident) {
+      return incident.flightId === item.id;
+    }).length;
+    message = 'Ce vol est référencé par ' + count + ' incident(s).';
+  }
+  return count ? message + ' Supprimez ou réaffectez ces enregistrements avant de supprimer.' : '';
 }
 
 function renderTable() {
@@ -202,11 +273,11 @@ function renderTable() {
 
       for (let j = 0; j < config.columns.length; j++) {
         const col = config.columns[j];
-        const raw = item[col.key];
+        const raw = getColumnValue(key, item, col);
         if (col.type === 'badge') {
           rowsHtml += '<td><span class="' + getBadgeClass(raw) + '">' + escapeHtml(raw || '') + '</span></td>';
         } else {
-          const val = col.format ? col.format(raw) : (raw !== undefined && raw !== null ? raw : '');
+          const val = col.format ? col.format(raw) : raw;
           rowsHtml += '<td>' + escapeHtml(val) + '</td>';
         }
       }
@@ -247,6 +318,7 @@ function openFormModal(item) {
 
   const container = document.getElementById('entity-form-fields');
   let html = '';
+  const formValues = {};
 
   for (let i = 0; i < config.fields.length; i++) {
     const field = config.fields[i];
@@ -255,12 +327,26 @@ function openFormModal(item) {
       value = item[field.name];
     } else if (field.type === 'number' && field.min !== undefined) {
       value = field.min;
+    } else if (field.type === 'select' && field.options.length) {
+      value = field.options[0];
     }
+    formValues[field.name] = String(value);
 
     html += '<div class="form-group">';
     html += '<label for="field-' + escapeHtml(field.name) + '">' + escapeHtml(field.label) + '</label>';
 
-    if (field.type === 'select') {
+    if (field.type === 'reference') {
+      const options = getReferenceOptions(field, appData.data, formValues, appData.editingId);
+      html += '<select id="field-' + escapeHtml(field.name) + '" name="' + escapeHtml(field.name) + '"' +
+        (field.required ? ' required' : '') + '>';
+      html += '<option value="">Sélectionner...</option>';
+      for (let j = 0; j < options.length; j++) {
+        const selected = String(value) === options[j].value ? ' selected' : '';
+        html += '<option value="' + escapeHtml(options[j].value) + '"' + selected + '>' +
+          escapeHtml(options[j].label) + '</option>';
+      }
+      html += '</select>';
+    } else if (field.type === 'select') {
       html += '<select id="field-' + escapeHtml(field.name) + '" name="' + escapeHtml(field.name) + '"' +
         (field.required ? ' required' : '') + '>';
       for (let j = 0; j < field.options.length; j++) {
@@ -284,6 +370,20 @@ function openFormModal(item) {
   }
 
   container.innerHTML = html;
+  config.fields.filter(function (field) {
+    return field.type === 'reference' && field.formField;
+  }).forEach(function (field) {
+    const controller = document.getElementById('field-' + field.formField);
+    const select = document.getElementById('field-' + field.name);
+    controller.addEventListener('change', function () {
+      const values = {};
+      config.fields.forEach(function (formField) {
+        const input = document.getElementById('field-' + formField.name);
+        values[formField.name] = input ? input.value : '';
+      });
+      renderReferenceOptions(select, field, values);
+    });
+  });
   document.getElementById('form-modal').classList.remove('hidden');
 }
 
@@ -300,7 +400,8 @@ function openDetailModal(item) {
   let html = '<div class="detail-item"><span>Identifiant</span><strong>' + escapeHtml(item.id) + '</strong></div>';
   for (let i = 0; i < config.columns.length; i++) {
     const col = config.columns[i];
-    const val = col.format ? col.format(item[col.key]) : (item[col.key] || '-');
+    const raw = getColumnValue(key, item, col);
+    const val = col.format ? col.format(raw) : (raw || '-');
     html += '<div class="detail-item"><span>' + escapeHtml(col.label) + '</span><strong>' + escapeHtml(val) + '</strong></div>';
   }
 
@@ -455,7 +556,14 @@ function bindEvents() {
 
     if (action === 'view') openDetailModal(item);
     if (action === 'edit') openFormModal(item);
-    if (action === 'delete') openDeleteModal(item);
+    if (action === 'delete') {
+      const blocked = getDeleteBlockMessage(appData.crud.entityKey, item);
+      if (blocked) {
+        showAppAlert(blocked, false);
+        return;
+      }
+      openDeleteModal(item);
+    }
   });
 
   // Ajout et export CSV
@@ -492,7 +600,7 @@ function bindEvents() {
     }
 
     const list = appData.data[key];
-    const validation = validateEntityForm(config, formData, list, appData.editingId);
+    const validation = validateEntityForm(config, formData, list, appData.editingId, appData.data);
     if (!validation.isValid) {
       const fieldNames = Object.keys(validation.errors);
       for (let i = 0; i < fieldNames.length; i++) {

@@ -57,7 +57,7 @@
       <nav class="sidebar-nav">
         <div class="nav-section-label">Accueil</div>
         <button type="button" class="nav-link active" data-route="dashboard">
-          <i class="fa-solid fa-chart-pie"></i>
+          <i class="fa-solid fa-gauge-high"></i>
           <span>Tableau de bord</span>
         </button>
 
@@ -80,11 +80,11 @@
         </button>
         <button type="button" class="nav-link" data-route="crews">
           <i class="fa-solid fa-users"></i>
-          <span>Équipes sol</span>
+          <span>Équipes au sol</span>
         </button>
         <button type="button" class="nav-link" data-route="incidents">
           <i class="fa-solid fa-triangle-exclamation"></i>
-          <span>Incidents &amp; Retards</span>
+          <span>Incidents</span>
         </button>
       </nav>
     </aside>
@@ -124,28 +124,27 @@
           <div class="view-header">
             <div>
               <h2>Tableau de bord</h2>
-              <p class="subtitle">Suivi des aéroports CMN, RAK et AGA</p>
+              <p class="subtitle">Indicateurs calculés à partir des vols, incidents et portes enregistrés.</p>
             </div>
           </div>
 
-          <!-- 3 indicateurs rapides (KPIs) -->
           <div class="kpi-grid">
             <article class="card">
               <div class="kpi-top">
-                <span class="kpi-label">Vols programmés</span>
+                <span class="kpi-label">Vols à traiter</span>
                 <span class="kpi-icon blue"><i class="fa-solid fa-plane-departure"></i></span>
               </div>
-              <div class="kpi-value" id="kpi-total-flights">0</div>
-              <div><span class="badge blue" id="kpi-active-flights">0 actifs</span></div>
+              <div class="kpi-value" id="kpi-pending-flights">0</div>
+              <p class="kpi-help">Vols dont le statut n'est pas « Décollé ».</p>
             </article>
 
             <article class="card">
               <div class="kpi-top">
-                <span class="kpi-label">Occupation des portes</span>
-                <span class="kpi-icon green"><i class="fa-solid fa-door-closed"></i></span>
+                <span class="kpi-label">Vols en retard</span>
+                <span class="kpi-icon orange"><i class="fa-solid fa-clock"></i></span>
               </div>
-              <div class="kpi-value" id="kpi-gate-occupancy">0%</div>
-              <div><span class="badge" id="kpi-gate-badge">0 / 0 portes occupées</span></div>
+              <div class="kpi-value" id="kpi-delayed-flights">0</div>
+              <p class="kpi-help" id="kpi-delay-average">Aucun vol en retard.</p>
             </article>
 
             <article class="card">
@@ -153,41 +152,50 @@
                 <span class="kpi-label">Incidents ouverts</span>
                 <span class="kpi-icon orange"><i class="fa-solid fa-triangle-exclamation"></i></span>
               </div>
-              <div class="kpi-value" id="kpi-incidents">0</div>
-              <div><span class="badge orange" id="kpi-delay-avg">0 min moy.</span></div>
+              <div class="kpi-value" id="kpi-open-incidents">0</div>
+              <p class="kpi-help">Incidents dont le statut est « Ouvert ».</p>
+            </article>
+
+            <article class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Portes disponibles</span>
+                <span class="kpi-icon green"><i class="fa-solid fa-door-open"></i></span>
+              </div>
+              <div class="kpi-value" id="kpi-available-gates">0</div>
+              <p class="kpi-help">Hors maintenance et sans vol à traiter affecté.</p>
             </article>
           </div>
-
-          <!-- 6 graphiques -->
+          <p class="dashboard-note">Ces indicateurs résument les enregistrements de démonstration ; ils ne sont pas filtrés par date ou heure de vol.</p>
           <div class="charts-grid">
             <article class="card chart-card">
-              <h3>Répartition des vols par statut</h3>
-              <div class="chart-box"><canvas id="chart-1"></canvas></div>
+              <h3>Vols par statut</h3>
+              <p class="chart-description">Montre combien de vols sont à l’heure, en embarquement, retardés ou déjà décollés.</p>
+              <div class="chart-box"><canvas id="chart-flight-status" role="img" aria-label="Vols par statut"></canvas></div>
             </article>
-
             <article class="card chart-card">
-              <h3>Vols et portes par aéroport</h3>
-              <div class="chart-box"><canvas id="chart-2"></canvas></div>
+              <h3>Vols par aéroport et statut</h3>
+              <p class="chart-description">Compare la charge opérationnelle entre CMN, RAK et AGA.</p>
+              <div class="chart-box"><canvas id="chart-flights-airport" role="img" aria-label="Vols par aéroport et statut"></canvas></div>
             </article>
-
             <article class="card chart-card">
-              <h3>Retards par vol (min)</h3>
-              <div class="chart-box"><canvas id="chart-3"></canvas></div>
+              <h3>Vols par tranche de retard</h3>
+              <p class="chart-description">Répartit les vols selon leurs minutes de retard enregistrées.</p>
+              <div class="chart-box"><canvas id="chart-delay-buckets" role="img" aria-label="Vols par tranche de retard"></canvas></div>
             </article>
-
             <article class="card chart-card">
-              <h3>Causes des incidents</h3>
-              <div class="chart-box"><canvas id="chart-4"></canvas></div>
+              <h3>Incidents par cause</h3>
+              <p class="chart-description">Identifie les causes les plus souvent déclarées pour les vols.</p>
+              <div class="chart-box"><canvas id="chart-incident-causes" role="img" aria-label="Incidents par cause"></canvas></div>
             </article>
-
             <article class="card chart-card">
-              <h3>Sièges vs retard</h3>
-              <div class="chart-box"><canvas id="chart-5"></canvas></div>
+              <h3>Suivi des incidents par aéroport</h3>
+              <p class="chart-description">Compare les incidents ouverts et résolus selon l’aéroport du vol lié.</p>
+              <div class="chart-box"><canvas id="chart-incident-status" role="img" aria-label="Incidents ouverts et résolus par aéroport"></canvas></div>
             </article>
-
             <article class="card chart-card">
-              <h3>Durée des retards</h3>
-              <div class="chart-box"><canvas id="chart-6"></canvas></div>
+              <h3>État des portes par aéroport</h3>
+              <p class="chart-description">L’occupation est calculée à partir des vols qui n’ont pas encore décollé.</p>
+              <div class="chart-box"><canvas id="chart-gate-status" role="img" aria-label="État des portes par aéroport"></canvas></div>
             </article>
           </div>
         </section>

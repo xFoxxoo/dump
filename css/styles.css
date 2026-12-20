@@ -420,7 +420,7 @@ textarea:focus {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   margin-bottom: 18px;
 }
@@ -470,6 +470,44 @@ textarea:focus {
   margin-bottom: 6px;
 }
 
+.kpi-help {
+  color: var(--text-muted);
+  font-size: 12px;
+  min-height: 36px;
+}
+
+.dashboard-note {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 12px;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.chart-card h3 {
+  color: var(--bg-sidebar);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.chart-description {
+  color: var(--text-muted);
+  font-size: 12px;
+  min-height: 36px;
+}
+
+.chart-box {
+  height: 220px;
+  margin-top: 10px;
+  position: relative;
+  width: 100%;
+}
+
 .badge {
   display: inline-block;
   font-size: 12px;
@@ -498,24 +536,6 @@ textarea:focus {
 .badge.red {
   background: var(--red-light);
   color: var(--red);
-}
-
-.charts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-
-.chart-card h3 {
-  font-size: 14px;
-  color: var(--bg-sidebar);
-  margin-bottom: 12px;
-}
-
-.chart-box {
-  position: relative;
-  height: 220px;
-  width: 100%;
 }
 
 /* Barre d'outils et tableau */
