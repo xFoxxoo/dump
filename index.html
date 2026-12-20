@@ -66,6 +66,10 @@
           <i class="fa-solid fa-plane"></i>
           <span>Vols</span>
         </button>
+        <button type="button" class="nav-link" data-route="airports">
+          <i class="fa-solid fa-plane-departure"></i>
+          <span>Aéroports</span>
+        </button>
         <button type="button" class="nav-link" data-route="gates">
           <i class="fa-solid fa-door-open"></i>
           <span>Portes d'embarquement</span>
@@ -77,10 +81,6 @@
         <button type="button" class="nav-link" data-route="airlines">
           <i class="fa-solid fa-building"></i>
           <span>Compagnies aériennes</span>
-        </button>
-        <button type="button" class="nav-link" data-route="crews">
-          <i class="fa-solid fa-users"></i>
-          <span>Équipes au sol</span>
         </button>
         <button type="button" class="nav-link" data-route="incidents">
           <i class="fa-solid fa-triangle-exclamation"></i>
@@ -106,7 +106,8 @@
             <i class="fa-solid fa-circle-user"></i>
             <span id="current-user-name">Opérateur</span>
           </div>
-          <button type="button" id="reset-demo-btn" class="btn btn-secondary btn-sm hidden">
+          <span id="role-global-notice" class="role-notice hidden">Lecture seule · modifications réservées à l’administrateur.</span>
+          <button type="button" id="reset-demo-btn" class="btn btn-secondary btn-sm" disabled>
             <i class="fa-solid fa-rotate-left"></i>
             <span>Réinitialiser les données</span>
           </button>
@@ -124,78 +125,81 @@
           <div class="view-header">
             <div>
               <h2>Tableau de bord</h2>
-              <p class="subtitle">Indicateurs calculés à partir des vols, incidents et portes enregistrés.</p>
+              <p class="subtitle">Performance opérationnelle calculée à partir des relations enregistrées.</p>
             </div>
+            <label class="dashboard-filter" for="dashboard-airport-filter">
+              Aéroport
+              <select id="dashboard-airport-filter" class="select-control">
+                <option value="ALL">Tous les aéroports</option>
+              </select>
+            </label>
           </div>
 
           <div class="kpi-grid">
             <article class="card">
               <div class="kpi-top">
-                <span class="kpi-label">Vols à traiter</span>
+                <span class="kpi-label">Vols actifs</span>
                 <span class="kpi-icon blue"><i class="fa-solid fa-plane-departure"></i></span>
               </div>
-              <div class="kpi-value" id="kpi-pending-flights">0</div>
-              <p class="kpi-help">Vols dont le statut n'est pas « Décollé ».</p>
+              <div class="kpi-value" id="kpi-active-flights">0</div>
+              <p class="kpi-help">Vols qui ne sont pas encore décollés.</p>
             </article>
-
             <article class="card">
               <div class="kpi-top">
-                <span class="kpi-label">Vols en retard</span>
-                <span class="kpi-icon orange"><i class="fa-solid fa-clock"></i></span>
+                <span class="kpi-label">Ponctualité (OTP)</span>
+                <span class="kpi-icon green"><i class="fa-solid fa-stopwatch"></i></span>
               </div>
-              <div class="kpi-value" id="kpi-delayed-flights">0</div>
-              <p class="kpi-help" id="kpi-delay-average">Aucun vol en retard.</p>
+              <div class="kpi-value" id="kpi-otp">0%</div>
+              <p class="kpi-help">Vols avec moins de 15 minutes de retard.</p>
             </article>
-
+            <article class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Occupation des portes</span>
+                <span class="kpi-icon orange"><i class="fa-solid fa-door-closed"></i></span>
+              </div>
+              <div class="kpi-value" id="kpi-gate-occupancy">0%</div>
+              <p class="kpi-help">Portes occupées parmi les portes hors maintenance.</p>
+            </article>
             <article class="card">
               <div class="kpi-top">
                 <span class="kpi-label">Incidents ouverts</span>
                 <span class="kpi-icon orange"><i class="fa-solid fa-triangle-exclamation"></i></span>
               </div>
               <div class="kpi-value" id="kpi-open-incidents">0</div>
-              <p class="kpi-help">Incidents dont le statut est « Ouvert ».</p>
-            </article>
-
-            <article class="card">
-              <div class="kpi-top">
-                <span class="kpi-label">Portes disponibles</span>
-                <span class="kpi-icon green"><i class="fa-solid fa-door-open"></i></span>
-              </div>
-              <div class="kpi-value" id="kpi-available-gates">0</div>
-              <p class="kpi-help">Hors maintenance et sans vol à traiter affecté.</p>
+              <p class="kpi-help">Incidents liés aux vols du périmètre sélectionné.</p>
             </article>
           </div>
-          <p class="dashboard-note">Ces indicateurs résument les enregistrements de démonstration ; ils ne sont pas filtrés par date ou heure de vol.</p>
+          <p class="dashboard-note">L’OTP est le taux des vols dont le retard est inférieur à 15 minutes. Les portes en maintenance sont exclues du taux d’occupation.</p>
           <div class="charts-grid">
             <article class="card chart-card">
+              <h3>OTP par compagnie</h3>
+              <p class="chart-description">Part des vols de chaque compagnie avec moins de 15 minutes de retard.</p>
+              <div class="chart-box"><canvas id="chart-airline-otp" role="img" aria-label="Performance OTP par compagnie"></canvas></div>
+            </article>
+            <article class="card chart-card">
+              <h3>Causes des incidents</h3>
+              <p class="chart-description">Radar des incidents associés aux vols du périmètre sélectionné.</p>
+              <div class="chart-box"><canvas id="chart-incident-causes" role="img" aria-label="Causes des incidents"></canvas></div>
+            </article>
+            <article class="card chart-card">
+              <h3>Top 5 des retards</h3>
+              <p class="chart-description">Vols les plus impactés, classés par retard en minutes.</p>
+              <div class="chart-box"><canvas id="chart-top-delays" role="img" aria-label="Top cinq des vols en retard"></canvas></div>
+            </article>
+            <article class="card chart-card">
+              <h3>Occupation des portes par aéroport</h3>
+              <p class="chart-description">Portes disponibles, occupées dynamiquement ou en maintenance.</p>
+              <div class="chart-box"><canvas id="chart-gates-airport" role="img" aria-label="Occupation des portes par aéroport"></canvas></div>
+            </article>
+            <article class="card chart-card">
               <h3>Vols par statut</h3>
-              <p class="chart-description">Montre combien de vols sont à l’heure, en embarquement, retardés ou déjà décollés.</p>
-              <div class="chart-box"><canvas id="chart-flight-status" role="img" aria-label="Vols par statut"></canvas></div>
+              <p class="chart-description">Répartition des vols à l’heure, en embarquement, retardés ou décollés.</p>
+              <div class="chart-box"><canvas id="chart-flight-status" role="img" aria-label="Répartition des vols par statut"></canvas></div>
             </article>
             <article class="card chart-card">
-              <h3>Vols par aéroport et statut</h3>
-              <p class="chart-description">Compare la charge opérationnelle entre CMN, RAK et AGA.</p>
-              <div class="chart-box"><canvas id="chart-flights-airport" role="img" aria-label="Vols par aéroport et statut"></canvas></div>
-            </article>
-            <article class="card chart-card">
-              <h3>Vols par tranche de retard</h3>
-              <p class="chart-description">Répartit les vols selon leurs minutes de retard enregistrées.</p>
-              <div class="chart-box"><canvas id="chart-delay-buckets" role="img" aria-label="Vols par tranche de retard"></canvas></div>
-            </article>
-            <article class="card chart-card">
-              <h3>Incidents par cause</h3>
-              <p class="chart-description">Identifie les causes les plus souvent déclarées pour les vols.</p>
-              <div class="chart-box"><canvas id="chart-incident-causes" role="img" aria-label="Incidents par cause"></canvas></div>
-            </article>
-            <article class="card chart-card">
-              <h3>Suivi des incidents par aéroport</h3>
-              <p class="chart-description">Compare les incidents ouverts et résolus selon l’aéroport du vol lié.</p>
-              <div class="chart-box"><canvas id="chart-incident-status" role="img" aria-label="Incidents ouverts et résolus par aéroport"></canvas></div>
-            </article>
-            <article class="card chart-card">
-              <h3>État des portes par aéroport</h3>
-              <p class="chart-description">L’occupation est calculée à partir des vols qui n’ont pas encore décollé.</p>
-              <div class="chart-box"><canvas id="chart-gate-status" role="img" aria-label="État des portes par aéroport"></canvas></div>
+              <h3>Retard moyen par aéroport</h3>
+              <p class="chart-description">Retard moyen des vols comparé au seuil cible de 15 minutes.</p>
+              <div class="chart-box"><canvas id="chart-delay-airport" role="img" aria-label="Retard moyen et cible OTP par aéroport"></canvas></div>
             </article>
           </div>
         </section>
@@ -278,6 +282,46 @@
     </div>
   </div>
 
+  <!-- Sous-formulaire Quick Create : pas de création imbriquée supplémentaire -->
+  <div id="quick-create-modal" class="modal-backdrop quick-create-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="quick-create-modal-title">Création rapide</h3>
+        <button type="button" class="icon-btn" id="close-quick-create-modal" title="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="quick-create-form" novalidate>
+        <div id="quick-create-fields" class="modal-body form-grid"></div>
+        <div id="quick-airport-gate-options" class="quick-extra hidden">
+          <label class="checkbox-label">
+            <input type="checkbox" id="quick-airport-create-gate" />
+            Créer aussi une porte disponible
+          </label>
+          <div id="quick-airport-gate-fields" class="form-grid hidden">
+            <div class="form-group">
+              <label for="quick-airport-gate-code">Code porte</label>
+              <input type="text" id="quick-airport-gate-code" required disabled />
+            </div>
+            <div class="form-group">
+              <label for="quick-airport-gate-terminal">Terminal</label>
+              <select id="quick-airport-gate-terminal" required disabled></select>
+            </div>
+            <div class="form-group">
+              <label for="quick-airport-gate-capacity">Capacité</label>
+              <input type="number" id="quick-airport-gate-capacity" min="30" max="1000" step="1" value="180" required disabled />
+            </div>
+          </div>
+        </div>
+        <p id="quick-create-error" class="alert alert-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancel-quick-create-btn">Annuler</button>
+          <button type="submit" class="btn btn-primary">Créer et sélectionner</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modale détails -->
   <div id="detail-modal" class="modal-backdrop hidden">
     <div class="modal-card">
@@ -309,6 +353,25 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" id="cancel-delete-btn">Annuler</button>
         <button type="button" class="btn btn-danger" id="confirm-delete-btn">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale confirmation réinitialisation -->
+  <div id="reset-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>Réinitialiser les données</h3>
+        <button type="button" class="icon-btn" id="close-reset-modal" title="Fermer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p>Cette action remplace les données actuelles par les données de démonstration. Voulez-vous continuer ?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="cancel-reset-btn">Annuler</button>
+        <button type="button" class="btn btn-danger" id="confirm-reset-btn">Réinitialiser</button>
       </div>
     </div>
   </div>

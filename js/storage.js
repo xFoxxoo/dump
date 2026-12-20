@@ -1,160 +1,97 @@
-// Clés utilisées dans localStorage
 const STORAGE_KEY = 'onda_backoffice_data';
 const SESSION_KEY = 'onda_backoffice_session';
-const DATA_VERSION = 2;
+const ENTITY_KEYS = ['airports', 'airlines', 'gates', 'aircraft', 'flights', 'incidents'];
 
-const ENTITY_KEYS = ['flights', 'gates', 'aircraft', 'airlines', 'crews', 'incidents'];
-
-function mergeReferenceRecords(records, defaults, key, prefix) {
-  const merged = records.slice();
-  const usedIds = new Set(merged.map(function (record) { return record.id; }));
-  (defaults || []).forEach(function (record) {
-    const value = String(record[key] || '').trim().toLowerCase();
-    const exists = merged.some(function (current) {
-      return String(current[key] || '').trim().toLowerCase() === value;
-    });
-    if (!value || exists) return;
-
-    let id = record.id;
-    if (usedIds.has(id)) {
-      let nextNumber = 1;
-      while (usedIds.has(prefix + '-' + String(nextNumber).padStart(2, '0'))) {
-        nextNumber++;
-      }
-      id = prefix + '-' + String(nextNumber).padStart(2, '0');
+function assertUnique(records, field, label) {
+  const seen = new Set();
+  records.forEach(function (record) {
+    const value = String(record[field] || '').trim().toUpperCase();
+    if (!value || seen.has(value)) {
+      throw new Error(label + ' manquant ou dupliqué : ' + value);
     }
-    const mergedRecord = Object.assign({}, record, { id: id });
-    merged.push(mergedRecord);
-    usedIds.add(id);
-  });
-  return merged;
-}
-
-function normalizeData(data, seedData) {
-  const airlines = mergeReferenceRecords(data.airlines || [], seedData && seedData.airlines, 'iata', 'AL');
-  const gates = mergeReferenceRecords(data.gates || [], seedData && seedData.gates, 'code', 'GT');
-  const airlinesByName = new Map(airlines.map(function (airline) {
-    return [String(airline.name || '').trim().toLowerCase(), airline.id];
-  }));
-  const gatesByCode = new Map(gates.map(function (gate) {
-    return [String(gate.code || '').trim().toLowerCase(), gate.id];
-  }));
-  const flights = data.flights.map(function (flight) {
-    const normalized = Object.assign({}, flight, {
-      airlineId: flight.airlineId || airlinesByName.get(String(flight.airline || '').trim().toLowerCase()) || '',
-      gateId: flight.gateId || gatesByCode.get(String(flight.gate || '').trim().toLowerCase()) || ''
-    });
-    delete normalized.airline;
-    delete normalized.gate;
-    return normalized;
-  });
-  const flightsByCode = new Map(flights.map(function (flight) {
-    return [String(flight.flightCode || '').trim().toLowerCase(), flight.id];
-  }));
-  const occupiedGateIds = new Set(flights.filter(function (flight) {
-    return flight.status !== 'Décollé' && flight.gateId;
-  }).map(function (flight) { return flight.gateId; }));
-
-  return Object.assign({}, data, {
-    airlines: airlines,
-    flights: flights,
-    gates: gates.map(function (gate) {
-      return Object.assign({}, gate, {
-        status: gate.status === 'Occupée' ||
-          (gate.status === 'Maintenance' && occupiedGateIds.has(gate.id))
-          ? 'Disponible'
-          : gate.status
-      });
-    }),
-    incidents: data.incidents.map(function (incident) {
-      const normalized = Object.assign({}, incident, {
-        flightId: incident.flightId ||
-          flightsByCode.get(String(incident.flightCode || '').trim().toLowerCase()) || '',
-        description: incident.description || ''
-      });
-      delete normalized.flightCode;
-      delete normalized.airport;
-      delete normalized.delayMin;
-      return normalized;
-    })
+    seen.add(value);
   });
 }
 
-function mergeSeedRecords(existing, defaults, prefix, identityFields, mapRecord, references) {
-  const records = existing.slice();
-  const idMap = new Map();
-  let generatedId = 1;
+export function validateData(data) {
+  if (!data || !ENTITY_KEYS.every(function (key) { return Array.isArray(data[key]); })) {
+    throw new Error('Les six listes relationnelles sont requises.');
+  }
 
-  (defaults || []).forEach(function (seedRecord) {
-    const matches = records.find(function (record) {
-      return identityFields.every(function (field) {
-        return String(record[field] || '').trim().toLowerCase() ===
-          String(seedRecord[field] || '').trim().toLowerCase();
-      });
-    });
-    if (matches) {
-      idMap.set(seedRecord.id, matches.id);
-      return;
-    }
+  const airports = new Map(data.airports.map(function (item) { return [item.id, item]; }));
+  const airlines = new Map(data.airlines.map(function (item) { return [item.id, item]; }));
+  const gates = new Map(data.gates.map(function (item) { return [item.id, item]; }));
+  const aircraft = new Map(data.aircraft.map(function (item) { return [item.id, item]; }));
+  const flights = new Map(data.flights.map(function (item) { return [item.id, item]; }));
 
-    let id = seedRecord.id;
-    if (records.some(function (record) { return record.id === id; })) {
-      do {
-        id = 'DEMO-' + prefix + '-' + String(generatedId++).padStart(3, '0');
-      } while (records.some(function (record) { return record.id === id; }));
+  ENTITY_KEYS.forEach(function (key) { assertUnique(data[key], 'id', 'Identifiant ' + key); });
+  assertUnique(data.airports, 'iata', 'Code IATA aéroport');
+  assertUnique(data.airlines, 'iata', 'Code IATA compagnie');
+  assertUnique(data.aircraft, 'registration', 'Immatriculation');
+  assertUnique(data.gates, 'code', 'Code porte');
+  assertUnique(data.flights, 'flightCode', 'Code vol');
+
+  data.airlines.forEach(function (airline) {
+    if (!airports.has(airline.hubAirportId)) throw new Error('Hub invalide pour ' + airline.iata + '.');
+    if (!['Active', 'Suspendue'].includes(airline.status)) throw new Error('Statut invalide pour ' + airline.iata + '.');
+  });
+  data.airports.forEach(function (airport) {
+    if (!Array.isArray(airport.terminals) || !airport.terminals.length ||
+        !['Actif', 'Fermé'].includes(airport.status)) {
+      throw new Error('Terminaux ou statut invalide pour l’aéroport ' + airport.iata + '.');
     }
-    const record = mapRecord
-      ? mapRecord(seedRecord, references || idMap)
-      : Object.assign({}, seedRecord);
-    record.id = id;
-    records.push(record);
-    idMap.set(seedRecord.id, id);
+    if (new Set(airport.terminals.map(function (terminal) { return terminal.toUpperCase(); })).size !== airport.terminals.length) {
+      throw new Error('Un terminal est en double pour l’aéroport ' + airport.iata + '.');
+    }
+  });
+  data.gates.forEach(function (gate) {
+    const airport = airports.get(gate.airportId);
+    if (!airport || !airport.terminals.includes(gate.terminal)) {
+      throw new Error('Aéroport ou terminal invalide pour la porte ' + gate.code + '.');
+    }
+    if (!['Disponible', 'Maintenance'].includes(gate.status)) {
+      throw new Error('Statut invalide pour la porte ' + gate.code + '.');
+    }
+  });
+  data.aircraft.forEach(function (plane) {
+    if (!airlines.has(plane.airlineId) || !airports.has(plane.baseAirportId)) {
+      throw new Error('Compagnie ou base invalide pour ' + plane.registration + '.');
+    }
+    if (!['En service', 'Maintenance', 'Immobilisé'].includes(plane.status)) {
+      throw new Error('Statut invalide pour ' + plane.registration + '.');
+    }
   });
 
-  return { records: records, idMap: idMap };
-}
-
-function mergeSeedData(data, seedData) {
-  const airlines = mergeSeedRecords(data.airlines, seedData.airlines, 'AL', ['iata']);
-  const gates = mergeSeedRecords(data.gates, seedData.gates, 'GT', ['code']);
-  const aircraft = mergeSeedRecords(data.aircraft, seedData.aircraft, 'AC', ['registration']);
-  const crews = mergeSeedRecords(data.crews, seedData.crews, 'CR', ['code']);
-  const flights = mergeSeedRecords(
-    data.flights,
-    seedData.flights,
-    'FL',
-    ['flightCode'],
-    function (flight, idMaps) {
-      return Object.assign({}, flight, {
-        airlineId: idMaps.airlines.get(flight.airlineId) || flight.airlineId,
-        gateId: idMaps.gates.get(flight.gateId) || flight.gateId
-      });
-    },
-    { airlines: airlines.idMap, gates: gates.idMap }
-  );
-  const incidents = mergeSeedRecords(
-    data.incidents,
-    seedData.incidents,
-    'INC',
-    ['id', 'flightId', 'cause'],
-    function (incident, idMaps) {
-      return Object.assign({}, incident, {
-        flightId: idMaps.flights.get(incident.flightId) || incident.flightId,
-        description: incident.description || ''
-      });
-    },
-    { flights: flights.idMap }
-  );
-
-  return Object.assign({}, data, {
-    schemaVersion: DATA_VERSION,
-    airlines: airlines.records,
-    gates: gates.records,
-    aircraft: aircraft.records,
-    crews: crews.records,
-    flights: flights.records,
-    incidents: incidents.records
+  const assignedGates = new Set();
+  data.flights.forEach(function (flight) {
+    const airline = airlines.get(flight.airlineId);
+    const plane = aircraft.get(flight.aircraftId);
+    const airport = airports.get(flight.airportId);
+    const gate = flight.gateId ? gates.get(flight.gateId) : null;
+    if (!airline || !plane || !airport || plane.airlineId !== flight.airlineId) {
+      throw new Error('Référence compagnie, aéronef ou aéroport invalide pour le vol ' + flight.flightCode + '.');
+    }
+    if (!["À l'heure", 'Embarquement', 'Retardé', 'Décollé'].includes(flight.status)) {
+      throw new Error('Statut invalide pour le vol ' + flight.flightCode + '.');
+    }
+    if (flight.status !== 'Décollé' &&
+        (airline.status !== 'Active' || airport.status !== 'Actif' || plane.status !== 'En service')) {
+      throw new Error('Un vol non décollé doit utiliser une compagnie, un aéroport et un aéronef actifs.');
+    }
+    if (flight.gateId && (!gate || gate.airportId !== flight.airportId || gate.status === 'Maintenance')) {
+      throw new Error('Porte incompatible pour le vol ' + flight.flightCode + '.');
+    }
+    if (flight.gateId && flight.status !== 'Décollé') {
+      if (assignedGates.has(flight.gateId)) throw new Error('Une porte est affectée à plusieurs vols actifs.');
+      assignedGates.add(flight.gateId);
+    }
   });
+  data.incidents.forEach(function (incident) {
+    if (!flights.has(incident.flightId)) throw new Error('Vol invalide pour l’incident ' + incident.id + '.');
+    if (!['Ouvert', 'Résolu'].includes(incident.status)) throw new Error('Statut invalide pour l’incident ' + incident.id + '.');
+  });
+
+  return data;
 }
 
 async function loadSeedData() {
@@ -163,50 +100,29 @@ async function loadSeedData() {
     throw new Error('Impossible de charger seed-data.json (HTTP ' + response.status + ').');
   }
   const data = await response.json();
-  if (!data || !ENTITY_KEYS.every(function (key) { return Array.isArray(data[key]); })) {
-    throw new Error('Le fichier seed-data.json ne contient pas les six listes attendues.');
-  }
-  return data;
+  return validateData(data);
 }
 
 export async function loadInitialData() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
-    let data = null;
-    try {
-      data = JSON.parse(saved);
-    } catch (error) {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-    if (data && typeof data === 'object' &&
-        ENTITY_KEYS.every(function (key) { return Array.isArray(data[key]); })) {
-      const needsMigration = Number(data.schemaVersion || 0) < DATA_VERSION ||
-        data.flights.some(function (flight) {
-          return !flight.airlineId || !flight.gateId;
-        }) ||
-        data.incidents.some(function (incident) {
-          return !incident.flightId;
-        }) ||
-        data.gates.some(function (gate) {
-          return gate.status === 'Occupée';
-        });
-      const seedData = needsMigration ? await loadSeedData() : null;
-      let normalized = normalizeData(data, seedData);
-      if (needsMigration) normalized = mergeSeedData(normalized, seedData);
-      if (JSON.stringify(data) !== JSON.stringify(normalized)) saveData(normalized);
-      return normalized;
-    }
+    const data = JSON.parse(saved);
+    const hasCurrentModel = data && ENTITY_KEYS.every(function (key) {
+      return Array.isArray(data[key]);
+    });
+    if (hasCurrentModel) return validateData(data);
+
+    // L'ancien modèle n'est pas migré : il est remplacé par le seed relationnel.
     localStorage.removeItem(STORAGE_KEY);
   }
 
-  const loadedData = await loadSeedData();
-  const data = normalizeData(loadedData);
-  data.schemaVersion = DATA_VERSION;
+  const data = await loadSeedData();
   saveData(data);
   return data;
 }
 
 export function saveData(data) {
+  validateData(data);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
@@ -225,7 +141,7 @@ export function getSession() {
       return null;
     }
     return user;
-  } catch (err) {
+  } catch (error) {
     clearSession();
     return null;
   }

@@ -51,7 +51,23 @@ export function authenticateUser(email, password) {
 
 export function isValidEmail(email) {
   const cleanEmail = String(email || '').trim();
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail);
+  if (!cleanEmail || cleanEmail.length > 254 || /\s/.test(cleanEmail)) return false;
+
+  const parts = cleanEmail.split('@');
+  if (parts.length !== 2) return false;
+  const local = parts[0];
+  const domain = parts[1];
+  if (!local || local.length > 64 || !domain || local.startsWith('.') ||
+      local.endsWith('.') || local.includes('..') ||
+      !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) return false;
+
+  const labels = domain.split('.');
+  if (labels.length < 2 || labels.some(function (label) {
+    return !label || label.length > 63 || label.startsWith('-') || label.endsWith('-') ||
+      !/^[a-z0-9-]+$/i.test(label);
+  })) return false;
+
+  return /[a-z]/i.test(labels[labels.length - 1]);
 }
 
 export function logoutUser() {

@@ -1,185 +1,166 @@
-const chartInstances = {};
+const charts = {};
 const FLIGHT_STATUSES = ["À l'heure", 'Embarquement', 'Retardé', 'Décollé'];
-const AIRPORTS = ['CMN', 'RAK', 'AGA'];
-const CHART_COLORS = ['#1e7e4f', '#0b5394', '#d97706', '#0e7490'];
-
-function createChart(canvasId, config) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || typeof Chart === 'undefined') return;
-
-  if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
-  chartInstances[canvasId] = new Chart(canvas.getContext('2d'), config);
+const INCIDENT_CAUSES = ['Météo', 'Technique', 'Sûreté', 'Rotation'];
+function number(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
-function countByStatus(records, status) {
-  return records.filter(function (record) {
-    return record.status === status;
-  }).length;
+function withOpacity(hexColor, opacity) {
+  const red = parseInt(hexColor.slice(1, 3), 16);
+  const green = parseInt(hexColor.slice(3, 5), 16);
+  const blue = parseInt(hexColor.slice(5, 7), 16);
+  return 'rgba(' + red + ', ' + green + ', ' + blue + ', ' + opacity + ')';
 }
 
-function safeNumber(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
+function getThemeColors() {
+  const styles = getComputedStyle(document.documentElement);
+  return {
+    green: styles.getPropertyValue('--green').trim(),
+    primary: styles.getPropertyValue('--primary').trim(),
+    secondary: styles.getPropertyValue('--palette-mid-blue').trim(),
+    orange: styles.getPropertyValue('--orange').trim(),
+    red: styles.getPropertyValue('--red').trim(),
+    gray: styles.getPropertyValue('--text-muted').trim(),
+    statusBlue: styles.getPropertyValue('--status-blue').trim(),
+    text: styles.getPropertyValue('--text').trim(),
+    border: styles.getPropertyValue('--border').trim()
+  };
 }
 
-function getAirports(flights, gates) {
-  const airports = new Set(AIRPORTS);
-  flights.concat(gates).forEach(function (record) {
-    if (record.airport) airports.add(record.airport);
-  });
-  return Array.from(airports).sort();
+function airportLabel(airport) {
+  return airport.iata + ' · ' + airport.city;
 }
 
-function getGateStatus(gate, flights) {
-  if (gate.status === 'Maintenance') return 'Maintenance';
-  return flights.some(function (flight) {
+function isGateOccupied(gate, flights) {
+  return gate.status !== 'Maintenance' && flights.some(function (flight) {
     return flight.gateId === gate.id && flight.status !== 'Décollé';
-  }) ? 'Occupée' : 'Disponible';
+  });
 }
 
-function buildDashboardCharts(flights, gates, incidents) {
-  const airports = getAirports(flights, gates);
+function upsertChart(id, config) {
+  const canvas = document.getElementById(id);
+  if (!canvas || typeof Chart === 'undefined') return;
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(canvas.getContext('2d'), config);
+}
 
-  createChart('chart-flight-status', {
-    type: 'doughnut',
-    data: {
-      labels: FLIGHT_STATUSES,
-      datasets: [{
-        data: FLIGHT_STATUSES.map(function (status) { return countByStatus(flights, status); }),
-        backgroundColor: CHART_COLORS,
-        borderColor: '#ffffff',
-        borderWidth: 2
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { position: 'bottom' } }
+function chartOptions(indexAxis) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    indexAxis: indexAxis || 'x',
+    plugins: { legend: { position: 'bottom' } },
+    scales: {
+      x: { beginAtZero: true },
+      y: { beginAtZero: true }
     }
-  });
+  };
+}
 
-  createChart('chart-flights-airport', {
+function renderCharts(data, airports, flights, incidents, gates) {
+  const colors = getThemeColors();
+  if (typeof Chart !== 'undefined') {
+    Chart.defaults.color = colors.text;
+    Chart.defaults.borderColor = colors.border;
+    Chart.defaults.font.family = 'Arial, Helvetica, sans-serif';
+  }
+
+  const airlineStats = new Map();
+  flights.forEach(function (flight) {
+    const stats = airlineStats.get(flight.airlineId) || { total: 0, onTime: 0 };
+    stats.total++;
+    if (number(flight.delayMin) < 15) stats.onTime++;
+    airlineStats.set(flight.airlineId, stats);
+  });
+  const airlines = data.airlines.map(function (airline) {
+    const stats = airlineStats.get(airline.id);
+    return stats ? {
+      label: airline.iata + ' · ' + airline.name,
+      otp: Math.round(stats.onTime * 100 / stats.total)
+    } : null;
+  }).filter(Boolean).sort(function (a, b) { return b.otp - a.otp; });
+
+  upsertChart('chart-airline-otp', {
     type: 'bar',
     data: {
-      labels: airports,
-      datasets: FLIGHT_STATUSES.map(function (status, index) {
-        return {
-          label: status,
-          data: airports.map(function (airport) {
-            return flights.filter(function (flight) {
-              return flight.airport === airport && flight.status === status;
-            }).length;
-          }),
-          backgroundColor: CHART_COLORS[index]
-        };
-      })
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { stacked: true },
-        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
-      }
-    }
-  });
-
-  const delayBuckets = [
-    { label: '0 min', matches: function (delay) { return delay === 0; } },
-    { label: '1–15 min', matches: function (delay) { return delay > 0 && delay <= 15; } },
-    { label: '16–30 min', matches: function (delay) { return delay > 15 && delay <= 30; } },
-    { label: '31+ min', matches: function (delay) { return delay > 30; } }
-  ];
-  createChart('chart-delay-buckets', {
-    type: 'bar',
-    data: {
-      labels: delayBuckets.map(function (bucket) { return bucket.label; }),
+      labels: airlines.map(function (item) { return item.label; }),
       datasets: [{
-        label: 'Nombre de vols',
-        data: delayBuckets.map(function (bucket) {
-          return flights.filter(function (flight) {
-            return bucket.matches(Math.max(0, safeNumber(flight.delayMin)));
-          }).length;
-        }),
-        backgroundColor: '#d97706'
+        label: 'Vols ponctuels (%)',
+        data: airlines.map(function (item) { return item.otp; }),
+        backgroundColor: colors.primary
       }]
     },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+    options: Object.assign(chartOptions('y'), {
+      indexAxis: 'y',
+      scales: { x: { beginAtZero: true, max: 100, ticks: { callback: function (v) { return v + '%'; } } } },
       plugins: { legend: { display: false } }
-    }
+    })
   });
 
-  const causes = Array.from(new Set(incidents.map(function (incident) {
-    return incident.cause;
-  }).filter(Boolean))).sort();
-  const causeLabels = causes.length ? causes : ['Aucun incident'];
-  createChart('chart-incident-causes', {
-    type: 'doughnut',
+  upsertChart('chart-incident-causes', {
+    type: 'radar',
     data: {
-      labels: causeLabels,
+      labels: INCIDENT_CAUSES,
       datasets: [{
-        data: causeLabels.map(function (cause) {
+        label: 'Incidents',
+        data: INCIDENT_CAUSES.map(function (cause) {
           return incidents.filter(function (incident) { return incident.cause === cause; }).length;
         }),
-        backgroundColor: ['#0b5394', '#d97706', '#b42318', '#0e7490'],
-        borderColor: '#ffffff',
-        borderWidth: 2
+        backgroundColor: withOpacity(colors.primary, 0.2),
+        borderColor: colors.primary,
+        pointBackgroundColor: colors.primary
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      scales: { r: { beginAtZero: true, ticks: { precision: 0 } } },
       plugins: { legend: { position: 'bottom' } }
     }
   });
 
-  const flightsById = new Map(flights.map(function (flight) { return [flight.id, flight]; }));
-  const incidentStatuses = ['Ouvert', 'Résolu'];
-  createChart('chart-incident-status', {
+  const topFlights = flights.filter(function (flight) { return number(flight.delayMin) > 0; })
+    .sort(function (a, b) { return number(b.delayMin) - number(a.delayMin); }).slice(0, 5);
+  upsertChart('chart-top-delays', {
     type: 'bar',
     data: {
-      labels: airports,
-      datasets: incidentStatuses.map(function (status, index) {
-        return {
-          label: status,
-          data: airports.map(function (airport) {
-            return incidents.filter(function (incident) {
-              const flight = flightsById.get(incident.flightId);
-              return incident.status === status && flight && flight.airport === airport;
-            }).length;
-          }),
-          backgroundColor: index === 0 ? '#d97706' : '#1e7e4f'
-        };
-      })
+      labels: topFlights.map(function (flight) { return flight.flightCode; }),
+      datasets: [{
+        label: 'Retard (minutes)',
+        data: topFlights.map(function (flight) { return number(flight.delayMin); }),
+        backgroundColor: colors.orange,
+        borderColor: colors.orange
+      }]
     },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { stacked: true },
-        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
-      }
-    }
+    options: Object.assign(chartOptions('y'), {
+      indexAxis: 'y',
+      scales: { x: { beginAtZero: true, title: { display: true, text: 'Minutes' } } },
+      plugins: { legend: { display: false } }
+    })
   });
 
-  const gateStatuses = ['Occupée', 'Disponible', 'Maintenance'];
-  const gateColors = ['#0b5394', '#1e7e4f', '#b42318'];
-  createChart('chart-gate-status', {
+  const gateStates = ['Disponible', 'Occupée', 'Maintenance'];
+  const gateColors = [colors.green, colors.orange, colors.gray];
+  upsertChart('chart-gates-airport', {
     type: 'bar',
     data: {
-      labels: airports,
-      datasets: gateStatuses.map(function (status, index) {
+      labels: airports.map(airportLabel),
+      datasets: gateStates.map(function (status, index) {
         return {
           label: status,
           data: airports.map(function (airport) {
             return gates.filter(function (gate) {
-              return gate.airport === airport && getGateStatus(gate, flights) === status;
+              if (gate.airportId !== airport.id) return false;
+              const actual = gate.status === 'Maintenance'
+                ? 'Maintenance'
+                : (isGateOccupied(gate, flights) ? 'Occupée' : 'Disponible');
+              return actual === status;
             }).length;
           }),
-          backgroundColor: gateColors[index]
+          backgroundColor: gateColors[index],
+          borderColor: gateColors[index],
+          borderWidth: 1
         };
       })
     },
@@ -192,32 +173,84 @@ function buildDashboardCharts(flights, gates, incidents) {
       }
     }
   });
+
+  upsertChart('chart-flight-status', {
+    type: 'doughnut',
+    data: {
+      labels: FLIGHT_STATUSES,
+      datasets: [{
+        data: FLIGHT_STATUSES.map(function (status) {
+          return flights.filter(function (flight) { return flight.status === status; }).length;
+        }),
+        backgroundColor: [colors.green, colors.statusBlue, colors.orange, colors.gray],
+        borderColor: '#ffffff',
+        borderWidth: 2
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+  });
+
+  const airportDelay = airports.map(function (airport) {
+    const localFlights = flights.filter(function (flight) { return flight.airportId === airport.id; });
+    const average = localFlights.length
+      ? localFlights.reduce(function (sum, flight) { return sum + number(flight.delayMin); }, 0) / localFlights.length
+      : 0;
+    return Math.round(average * 10) / 10;
+  });
+  upsertChart('chart-delay-airport', {
+    type: 'bar',
+    data: {
+      labels: airports.map(airportLabel),
+      datasets: [
+        { type: 'bar', label: 'Retard moyen (min)', data: airportDelay, backgroundColor: colors.primary, borderColor: colors.primary, borderWidth: 1 },
+        { type: 'line', label: 'Cible OTP (15 min)', data: airports.map(function () { return 15; }), borderColor: colors.red, borderDash: [6, 4], borderWidth: 2, pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'Minutes' } } }
+    }
+  });
 }
 
-export function renderDashboard(data) {
-  const flights = Array.isArray(data.flights) ? data.flights : [];
-  const gates = Array.isArray(data.gates) ? data.gates : [];
-  const incidents = Array.isArray(data.incidents) ? data.incidents : [];
-  const pendingFlights = flights.filter(function (flight) {
-    return flight.status !== 'Décollé';
+export function renderDashboard(data, selectedAirportId) {
+  const filter = document.getElementById('dashboard-airport-filter');
+  if (filter) {
+    const previous = selectedAirportId || filter.value || 'ALL';
+    filter.innerHTML = '<option value="ALL">Tous les aéroports</option>';
+    data.airports.forEach(function (airport) {
+      const option = document.createElement('option');
+      option.value = airport.id;
+      option.textContent = airport.iata + ' · ' + airport.name;
+      filter.appendChild(option);
+    });
+    filter.value = data.airports.some(function (airport) { return airport.id === previous; }) ? previous : 'ALL';
+  }
+  const selected = filter ? filter.value : (selectedAirportId || 'ALL');
+  const airports = data.airports.filter(function (airport) {
+    return selected === 'ALL' || airport.id === selected;
   });
-  const delayedFlights = flights.filter(function (flight) {
-    return flight.status === 'Retardé';
-  });
-  const totalDelay = delayedFlights.reduce(function (total, flight) {
-    return total + Math.max(0, safeNumber(flight.delayMin));
-  }, 0);
-  const availableGates = gates.filter(function (gate) {
-    return gate.status === 'Disponible' && getGateStatus(gate, flights) === 'Disponible';
-  });
+  const airportIds = new Set(airports.map(function (airport) { return airport.id; }));
+  const flights = data.flights.filter(function (flight) { return airportIds.has(flight.airportId); });
+  const flightIds = new Set(flights.map(function (flight) { return flight.id; }));
+  const incidents = data.incidents.filter(function (incident) { return flightIds.has(incident.flightId); });
+  const gates = data.gates.filter(function (gate) { return airportIds.has(gate.airportId); });
+  const activeFlights = flights.filter(function (flight) { return flight.status !== 'Décollé'; });
+  const punctualFlights = flights.filter(function (flight) { return number(flight.delayMin) < 15; }).length;
+  const occupiedGates = gates.filter(function (gate) { return isGateOccupied(gate, flights); }).length;
+  const operationalGates = gates.filter(function (gate) { return gate.status !== 'Maintenance'; }).length;
 
-  document.getElementById('kpi-pending-flights').textContent = pendingFlights.length;
-  document.getElementById('kpi-delayed-flights').textContent = delayedFlights.length;
-  document.getElementById('kpi-delay-average').textContent = delayedFlights.length
-    ? 'Moyenne parmi les vols en retard : ' + Math.round(totalDelay / delayedFlights.length) + ' min.'
-    : 'Aucun vol en retard.';
-  document.getElementById('kpi-open-incidents').textContent = countByStatus(incidents, 'Ouvert');
-  document.getElementById('kpi-available-gates').textContent = availableGates.length;
+  document.getElementById('kpi-active-flights').textContent = activeFlights.length;
+  document.getElementById('kpi-otp').textContent = flights.length
+    ? Math.round(punctualFlights * 100 / flights.length) + '%'
+    : '0%';
+  document.getElementById('kpi-gate-occupancy').textContent = operationalGates
+    ? Math.round(occupiedGates * 100 / operationalGates) + '%'
+    : '0%';
+  document.getElementById('kpi-open-incidents').textContent = incidents.filter(function (incident) {
+    return incident.status === 'Ouvert';
+  }).length;
 
-  buildDashboardCharts(flights, gates, incidents);
+  renderCharts(data, airports, flights, incidents, gates);
 }

@@ -1,278 +1,219 @@
-// Configuration des données opérationnelles
+const FLIGHT_STATUSES = ["À l'heure", 'Embarquement', 'Retardé', 'Décollé'];
+
 export const ENTITY_CONFIGS = {
-  flights: {
-    key: 'flights',
-    title: 'Vols',
-    subtitle: 'Liste des vols programmés',
-    idPrefix: 'FL',
-    csvFilename: 'onda_vols.csv',
-    uniqueFields: ['flightCode'],
-    defaultSort: { field: 'flightCode', direction: 'asc' },
+  airports: {
+    key: 'airports', title: 'Aéroports', subtitle: 'Référentiel des aéroports ONDA',
+    idPrefix: 'AP', csvFilename: 'onda_aeroports.csv', uniqueFields: ['iata'],
+    defaultSort: { field: 'iata', direction: 'asc' },
     columns: [
-      { key: 'flightCode', label: 'Vol' },
-      { key: 'airlineId', label: 'Compagnie', reference: { source: 'airlines', fields: ['name'] } },
-      { key: 'airport', label: 'Aéroport' },
-      { key: 'destination', label: 'Destination' },
-      { key: 'gateId', label: 'Porte', reference: { source: 'gates', fields: ['code'] } },
-      { key: 'delayMin', label: 'Retard', format: function (v) { return (Number(v) || 0) + ' min'; } },
-      { key: 'seats', label: 'Sièges', format: function (v) { return Number(v) || 0; } },
+      { key: 'iata', label: 'IATA' }, { key: 'name', label: 'Aéroport' },
+      { key: 'city', label: 'Ville' }, { key: 'terminals', label: 'Terminaux' },
       { key: 'status', label: 'Statut', type: 'badge' }
     ],
     filters: [
-      { selectId: 'crud-filter-1', field: 'airport', allLabel: 'Tous les aéroports', options: ['CMN', 'RAK', 'AGA'] },
-      { selectId: 'crud-filter-2', field: 'status', allLabel: 'Tous les statuts', options: ["À l'heure", 'Embarquement', 'Retardé', 'Décollé'] }
+      { field: 'status', allLabel: 'Tous les statuts', options: ['Actif', 'Fermé'] },
+      { field: 'city', allLabel: 'Toutes les villes', from: 'airports', value: 'city', label: 'city' }
     ],
     fields: [
-      { name: 'flightCode', label: 'Code du vol', type: 'text', placeholder: 'Ex: AT204', required: true },
-      { name: 'airlineId', label: 'Compagnie', type: 'reference', source: 'airlines', fields: ['iata', 'name'], separator: ' · ', activeOnly: true, required: true },
-      { name: 'airport', label: 'Aéroport', type: 'select', options: ['CMN', 'RAK', 'AGA'], required: true },
-      { name: 'destination', label: 'Destination', type: 'text', placeholder: 'Ex: CDG', required: true },
-      { name: 'gateId', label: 'Porte disponible', type: 'reference', source: 'gates', fields: ['code'], filterBy: 'airport', formField: 'airport', availableOnly: true, required: true },
-      { name: 'delayMin', label: 'Retard (min)', type: 'number', min: 0, max: 1440, required: true },
-      { name: 'seats', label: 'Sièges', type: 'number', min: 20, max: 900, required: true },
-      { name: 'status', label: 'Statut', type: 'select', options: ["À l'heure", 'Embarquement', 'Retardé', 'Décollé'], required: true }
+      { name: 'iata', label: 'Code IATA', type: 'text', required: true, uppercase: true, codeType: 'airport' },
+      { name: 'name', label: 'Nom', type: 'text', required: true },
+      { name: 'city', label: 'Ville', type: 'text', required: true },
+      { name: 'terminals', label: 'Terminaux (séparés par des virgules)', type: 'terminals', required: true },
+      { name: 'status', label: 'Statut', type: 'select', options: ['Actif', 'Fermé'], required: true }
     ]
   },
-
-  gates: {
-    key: 'gates',
-    title: "Portes d'embarquement",
-    subtitle: 'L’occupation est calculée selon les vols à traiter ; la maintenance est gérée ici.',
-    idPrefix: 'GT',
-    csvFilename: 'onda_portes.csv',
-    uniqueFields: ['code'],
-    defaultSort: { field: 'code', direction: 'asc' },
-    columns: [
-      { key: 'code', label: 'Porte' },
-      { key: 'airport', label: 'Aéroport' },
-      { key: 'terminal', label: 'Terminal' },
-      { key: 'capacity', label: 'Capacité', format: function (v) { return (Number(v) || 0) + ' pax'; } },
-      { key: 'status', label: 'Disponibilité actuelle', type: 'badge' }
-    ],
-    filters: [
-      { selectId: 'crud-filter-1', field: 'airport', allLabel: 'Tous les aéroports', options: ['CMN', 'RAK', 'AGA'] },
-      { selectId: 'crud-filter-2', field: 'status', allLabel: 'Tous les statuts', options: ['Disponible', 'Occupée', 'Maintenance'] }
-    ],
-    fields: [
-      { name: 'code', label: 'Code porte', type: 'text', placeholder: 'Ex: B14', required: true },
-      { name: 'airport', label: 'Aéroport', type: 'select', options: ['CMN', 'RAK', 'AGA'], required: true },
-      { name: 'terminal', label: 'Terminal', type: 'select', options: ['T1', 'T2'], required: true },
-      { name: 'capacity', label: 'Capacité', type: 'number', min: 30, max: 1000, required: true },
-      { name: 'status', label: 'Statut hors affectation', type: 'select', options: ['Disponible', 'Maintenance'], required: true }
-    ]
-  },
-
-  aircraft: {
-    key: 'aircraft',
-    title: 'Aéronefs',
-    subtitle: 'Suivi de la flotte et des appareils',
-    idPrefix: 'AC',
-    csvFilename: 'onda_aeronefs.csv',
-    uniqueFields: ['registration'],
-    defaultSort: { field: 'registration', direction: 'asc' },
-    columns: [
-      { key: 'registration', label: 'Immatriculation' },
-      { key: 'model', label: 'Modèle' },
-      { key: 'airport', label: 'Base' },
-      { key: 'seats', label: 'Sièges', format: function (v) { return Number(v) || 0; } },
-      { key: 'status', label: 'Statut', type: 'badge' }
-    ],
-    filters: [
-      { selectId: 'crud-filter-1', field: 'airport', allLabel: 'Tous les aéroports', options: ['CMN', 'RAK', 'AGA'] },
-      { selectId: 'crud-filter-2', field: 'status', allLabel: 'Tous les statuts', options: ['En service', 'Maintenance', 'Immobilisé'] }
-    ],
-    fields: [
-      { name: 'registration', label: 'Immatriculation', type: 'text', placeholder: 'Ex: CN-RGH', required: true },
-      { name: 'model', label: 'Modèle', type: 'text', placeholder: 'Ex: Boeing 737-800', required: true },
-      { name: 'airport', label: 'Aéroport', type: 'select', options: ['CMN', 'RAK', 'AGA'], required: true },
-      { name: 'seats', label: 'Sièges', type: 'number', min: 20, max: 900, required: true },
-      { name: 'status', label: 'Statut', type: 'select', options: ['En service', 'Maintenance', 'Immobilisé'], required: true }
-    ]
-  },
-
   airlines: {
-    key: 'airlines',
-    title: 'Compagnies aériennes',
-    subtitle: 'Compagnies partenaires des aéroports ONDA',
-    idPrefix: 'AL',
-    csvFilename: 'onda_compagnies.csv',
-    uniqueFields: ['iata', 'name'],
+    key: 'airlines', title: 'Compagnies aériennes', subtitle: 'Compagnies et aéroports hubs',
+    idPrefix: 'AL', csvFilename: 'onda_compagnies.csv', uniqueFields: ['iata'],
     defaultSort: { field: 'name', direction: 'asc' },
     columns: [
-      { key: 'iata', label: 'Code IATA' },
-      { key: 'name', label: 'Compagnie' },
-      { key: 'hub', label: 'Hub' },
-      { key: 'fleetSize', label: 'Flotte', format: function (v) { return (Number(v) || 0) + ' avions'; } },
+      { key: 'iata', label: 'IATA' }, { key: 'name', label: 'Compagnie' },
+      { key: 'hubAirportId', label: 'Aéroport hub', reference: { source: 'airports', fields: ['iata', 'name'] } },
+      { key: 'fleetSize', label: 'Flotte', format: function (v) { return Number(v) + ' avions'; } },
       { key: 'status', label: 'Statut', type: 'badge' }
     ],
     filters: [
-      { selectId: 'crud-filter-1', field: 'hub', allLabel: 'Tous les hubs', options: ['CMN', 'RAK', 'AGA'] },
-      { selectId: 'crud-filter-2', field: 'status', allLabel: 'Tous les statuts', options: ['Active', 'Suspendue'] }
+      { field: 'hubAirportId', allLabel: 'Tous les hubs', from: 'airports', value: 'id', labelFields: ['iata', 'name'] },
+      { field: 'status', allLabel: 'Tous les statuts', options: ['Active', 'Suspendue'] }
     ],
     fields: [
-      { name: 'iata', label: 'Code IATA', type: 'text', placeholder: 'Ex: AT', required: true },
-      { name: 'name', label: 'Nom', type: 'text', placeholder: 'Ex: Royal Air Maroc', required: true },
-      { name: 'hub', label: 'Hub', type: 'select', options: ['CMN', 'RAK', 'AGA'], required: true },
-      { name: 'fleetSize', label: 'Nombre d’avions', type: 'number', min: 1, max: 2000, required: true },
+      { name: 'iata', label: 'Code IATA', type: 'text', required: true, uppercase: true, codeType: 'airline' },
+      { name: 'name', label: 'Nom', type: 'text', required: true },
+      { name: 'hubAirportId', label: 'Aéroport hub', type: 'reference', source: 'airports', fields: ['iata', 'name'], activeStatus: 'Actif', quickCreate: 'airports', required: true },
+      { name: 'fleetSize', label: 'Taille de la flotte', type: 'number', min: 1, max: 2000, required: true },
       { name: 'status', label: 'Statut', type: 'select', options: ['Active', 'Suspendue'], required: true }
     ]
   },
-
-  crews: {
-    key: 'crews',
-    title: 'Équipes au sol',
-    subtitle: 'Unités opérationnelles par zone et créneau de travail',
-    idPrefix: 'CR',
-    csvFilename: 'onda_equipes_sol.csv',
-    uniqueFields: ['code'],
+  gates: {
+    key: 'gates', title: "Portes d'embarquement",
+    subtitle: '« Occupée » est calculé à partir des vols non décollés.',
+    idPrefix: 'GT', csvFilename: 'onda_portes.csv', uniqueFields: ['code'],
     defaultSort: { field: 'code', direction: 'asc' },
     columns: [
-      { key: 'code', label: 'Code' },
-      { key: 'zone', label: 'Zone' },
-      { key: 'airport', label: 'Aéroport' },
-      { key: 'shift', label: 'Créneau de travail' },
-      { key: 'status', label: 'Disponibilité', type: 'badge' }
+      { key: 'code', label: 'Porte' },
+      { key: 'airportId', label: 'Aéroport', reference: { source: 'airports', fields: ['iata', 'name'] } },
+      { key: 'terminal', label: 'Terminal' },
+      { key: 'capacity', label: 'Capacité', format: function (v) { return Number(v) + ' pax'; } },
+      { key: 'status', label: 'Occupation', type: 'badge' }
     ],
     filters: [
-      { selectId: 'crud-filter-1', field: 'airport', allLabel: 'Tous les aéroports', options: ['CMN', 'RAK', 'AGA'] },
-      { selectId: 'crud-filter-2', field: 'status', allLabel: 'Toutes les disponibilités', options: ['Disponible', 'En intervention', 'Indisponible'] }
+      { field: 'airportId', allLabel: 'Tous les aéroports', from: 'airports', value: 'id', labelFields: ['iata', 'name'] },
+      { field: 'status', allLabel: 'Tous les statuts', options: ['Disponible', 'Occupée', 'Maintenance'] }
     ],
     fields: [
-      { name: 'code', label: 'Code équipe', type: 'text', placeholder: 'Ex: SOL-CMN-01', required: true },
-      { name: 'zone', label: 'Zone', type: 'text', placeholder: 'Ex: T1 Est', required: true },
-      { name: 'airport', label: 'Aéroport', type: 'select', options: ['CMN', 'RAK', 'AGA'], required: true },
-      { name: 'shift', label: 'Créneau de travail', type: 'select', options: ['Matin', 'Après-midi', 'Nuit'], required: true },
-      { name: 'status', label: 'Disponibilité de l’équipe', type: 'select', options: ['Disponible', 'En intervention', 'Indisponible'], required: true }
+      { name: 'code', label: 'Code porte', type: 'text', required: true, uppercase: true },
+      { name: 'airportId', label: 'Aéroport', type: 'reference', source: 'airports', fields: ['iata', 'name'], activeStatus: 'Actif', quickCreate: 'airports', required: true },
+      { name: 'terminal', label: 'Terminal', type: 'terminal', formField: 'airportId', helperText: 'Aéroport modifié : choisissez un terminal de cet aéroport.', required: true },
+      { name: 'capacity', label: 'Capacité', type: 'number', min: 30, max: 1000, required: true },
+      { name: 'status', label: 'Disponibilité hors affectation', type: 'select', options: ['Disponible', 'Maintenance'], required: true }
     ]
   },
-
-  incidents: {
-    key: 'incidents',
-    title: 'Incidents',
-    subtitle: 'Cause et résolution des incidents liés à un vol. Son statut et son retard restent dans Vols.',
-    idPrefix: 'INC',
-    csvFilename: 'onda_incidents.csv',
-    uniqueFields: [],
-    defaultSort: { field: 'id', direction: 'desc' },
+  aircraft: {
+    key: 'aircraft', title: 'Aéronefs', subtitle: 'Flotte rattachée aux compagnies et bases',
+    idPrefix: 'AC', csvFilename: 'onda_aeronefs.csv', uniqueFields: ['registration'],
+    defaultSort: { field: 'registration', direction: 'asc' },
     columns: [
-      { key: 'id', label: 'Réf.' },
-      { key: 'flightId', label: 'Vol / aéroport', reference: { source: 'flights', fields: ['flightCode', 'airport'], separator: ' · ' } },
-      { key: 'cause', label: 'Cause' },
-      { key: 'description', label: 'Détail', format: function (v) { return v || '—'; } },
-      { key: 'status', label: 'Statut', type: 'badge' }
+      { key: 'registration', label: 'Immatriculation' }, { key: 'model', label: 'Modèle' },
+      { key: 'airlineId', label: 'Compagnie', reference: { source: 'airlines', fields: ['iata', 'name'] } },
+      { key: 'baseAirportId', label: 'Base', reference: { source: 'airports', fields: ['iata', 'name'] } },
+      { key: 'seats', label: 'Sièges' }, { key: 'status', label: 'Statut', type: 'badge' }
     ],
     filters: [
-      { selectId: 'crud-filter-1', field: 'cause', allLabel: 'Toutes les causes', options: ['Météo', 'Technique', 'Sûreté', 'Rotation'] },
-      { selectId: 'crud-filter-2', field: 'status', allLabel: 'Tous les statuts', options: ['Ouvert', 'Résolu'] }
+      { field: 'baseAirportId', allLabel: 'Toutes les bases', from: 'airports', value: 'id', labelFields: ['iata', 'name'] },
+      { field: 'status', allLabel: 'Tous les statuts', options: ['En service', 'Maintenance', 'Immobilisé'] }
     ],
     fields: [
-      { name: 'flightId', label: 'Vol concerné', type: 'reference', source: 'flights', fields: ['flightCode', 'airport'], separator: ' · ', required: true },
+      { name: 'registration', label: 'Immatriculation', type: 'text', required: true, uppercase: true },
+      { name: 'model', label: 'Modèle', type: 'text', required: true },
+      { name: 'airlineId', label: 'Compagnie', type: 'reference', source: 'airlines', fields: ['iata', 'name'], activeStatus: 'Active', quickCreate: 'airlines', required: true },
+      { name: 'baseAirportId', label: 'Aéroport de base', type: 'reference', source: 'airports', fields: ['iata', 'name'], activeStatus: 'Actif', quickCreate: 'airports', required: true },
+      { name: 'seats', label: 'Nombre de sièges', type: 'number', min: 20, max: 900, required: true },
+      { name: 'status', label: 'Statut', type: 'select', options: ['En service', 'Maintenance', 'Immobilisé'], required: true }
+    ]
+  },
+  flights: {
+    key: 'flights', title: 'Vols', subtitle: 'Vols, affectations et état opérationnel',
+    idPrefix: 'FL', csvFilename: 'onda_vols.csv', uniqueFields: ['flightCode'], quickStatus: true,
+    defaultSort: { field: 'flightCode', direction: 'asc' },
+    columns: [
+      { key: 'flightCode', label: 'Vol' },
+      { key: 'airlineId', label: 'Compagnie', reference: { source: 'airlines', fields: ['iata', 'name'] } },
+      { key: 'airportId', label: 'Aéroport', reference: { source: 'airports', fields: ['iata', 'name'] } },
+      { key: 'destination', label: 'Destination' },
+      { key: 'aircraftId', label: 'Aéronef', reference: { source: 'aircraft', fields: ['registration', 'model'] } },
+      { key: 'gateId', label: 'Porte', reference: { source: 'gates', fields: ['code'] } },
+      { key: 'delayMin', label: 'Retard', format: function (v) { return Number(v || 0) + ' min'; } }
+    ],
+    filters: [
+      { field: 'airportId', allLabel: 'Tous les aéroports', from: 'airports', value: 'id', labelFields: ['iata', 'name'] },
+      { field: 'status', allLabel: 'Tous les statuts', options: FLIGHT_STATUSES }
+    ],
+    fields: [
+      { name: 'flightCode', label: 'Code du vol', type: 'text', required: true, uppercase: true },
+      { name: 'airlineId', label: 'Compagnie', type: 'reference', source: 'airlines', fields: ['iata', 'name'], activeStatus: 'Active', quickCreate: 'airlines', required: true },
+      { name: 'aircraftId', label: 'Aéronef · modèle · sièges', type: 'reference', source: 'aircraft', fields: ['registration', 'model', 'seats'], separator: ' · ', filterBy: 'airlineId', formField: 'airlineId', activeStatus: 'En service', quickCreate: 'aircraft', clearOnInvalidControllerChange: true, helperText: 'Compagnie modifiée : choisissez un aéronef en service de cette compagnie.', required: true },
+      { name: 'airportId', label: 'Aéroport de départ', type: 'reference', source: 'airports', fields: ['iata', 'name'], activeStatus: 'Actif', quickCreate: 'airports', required: true },
+      { name: 'gateId', label: 'Porte (facultative)', type: 'reference', source: 'gates', fields: ['code', 'terminal'], separator: ' · ', filterBy: 'airportId', formField: 'airportId', availableGate: true, allowEmpty: true, quickCreate: 'gates', clearOnInvalidControllerChange: true, helperText: 'Aéroport modifié : la porte a été réinitialisée. Choisissez une porte disponible ou laissez « Aucune (à affecter) ».', required: false },
+      { name: 'destination', label: 'Destination (code IATA)', type: 'text', required: true, uppercase: true },
+      { name: 'delayMin', label: 'Retard (minutes)', type: 'number', min: 0, max: 1440, required: true },
+      { name: 'status', label: 'Statut', type: 'select', options: FLIGHT_STATUSES, required: true }
+    ]
+  },
+  incidents: {
+    key: 'incidents', title: 'Incidents', subtitle: 'Causes et suivi des incidents associés aux vols',
+    idPrefix: 'INC', csvFilename: 'onda_incidents.csv', uniqueFields: [], quickStatus: true,
+    defaultSort: { field: 'id', direction: 'desc' },
+    columns: [
+      { key: 'id', label: 'Référence' },
+      { key: 'flightId', label: 'Vol / aéroport', reference: { source: 'flights', fields: ['flightCode', 'airportId'] } },
+      { key: 'cause', label: 'Cause' },
+      { key: 'description', label: 'Détail', format: function (v) { return v || '—'; } }
+    ],
+    filters: [
+      { field: 'cause', allLabel: 'Toutes les causes', options: ['Météo', 'Technique', 'Sûreté', 'Rotation'] },
+      { field: 'status', allLabel: 'Tous les statuts', options: ['Ouvert', 'Résolu'] }
+    ],
+    fields: [
+      { name: 'flightId', label: 'Vol concerné', type: 'reference', source: 'flights', fields: ['flightCode', 'airportId'], quickCreate: 'flights', required: true },
       { name: 'cause', label: 'Cause', type: 'select', options: ['Météo', 'Technique', 'Sûreté', 'Rotation'], required: true },
-      { name: 'description', label: 'Détail (facultatif)', type: 'text', placeholder: 'Expliquez brièvement ce qui s’est passé' },
+      { name: 'description', label: 'Description', type: 'text', required: false },
       { name: 'status', label: 'Statut', type: 'select', options: ['Ouvert', 'Résolu'], required: true }
     ]
   }
 };
 
+function relatedLabel(record, fields, data) {
+  return fields.map(function (field) {
+    let value = record[field];
+    if (field.endsWith('AirportId')) {
+      const airport = data.airports.find(function (item) { return item.id === value; });
+      value = airport ? airport.iata : value;
+    }
+    if (field === 'seats') return value === undefined ? '' : value + ' sièges';
+    return value === undefined || value === null ? '' : String(value);
+  }).filter(Boolean).join(' · ');
+}
+
 export function getReferenceOptions(field, data, formValues, editingId) {
   const records = Array.isArray(data[field.source]) ? data[field.source] : [];
   return records.filter(function (record) {
+    const selected = Boolean(editingId && record.id === formValues[field.name]);
     if (field.filterBy && record[field.filterBy] !== formValues[field.formField]) return false;
-    if (field.activeOnly && record.status !== 'Active' && record.id !== formValues[field.name]) return false;
-    if (field.availableOnly) {
-      if (record.status !== 'Disponible' && record.id !== formValues[field.name]) return false;
-      const alreadyAssigned = (data.flights || []).some(function (flight) {
-        return flight.id !== editingId &&
-          flight.status !== 'Décollé' &&
-          flight.gateId === record.id;
+    if (field.activeStatus && record.status !== field.activeStatus && !selected) return false;
+    if (field.availableGate) {
+      if (record.status !== 'Disponible') return false;
+      const inUse = data.flights.some(function (flight) {
+        return flight.id !== editingId && flight.status !== 'Décollé' && flight.gateId === record.id;
       });
-      if (alreadyAssigned && record.id !== formValues[field.name]) return false;
+      if (inUse && !selected) return false;
     }
     return true;
   }).map(function (record) {
-    const label = (field.fields || []).map(function (name) {
-      return String(record[name] === undefined || record[name] === null ? '' : record[name]);
-    }).filter(Boolean).join(field.separator || ' ');
-    return { value: record.id, label: label };
+    return { value: record.id, label: relatedLabel(record, field.fields || [], data) };
   });
 }
 
 export function getBadgeClass(value) {
-  const v = String(value || '').toLowerCase();
-  if (
-    v.indexOf('occupée') !== -1 ||
-    v.indexOf('indisponible') !== -1 ||
-    v.indexOf('immobilisé') !== -1 ||
-    v.indexOf('suspendue') !== -1
-  ) {
-    return 'badge red';
-  }
-  if (
-    v.indexOf("à l'heure") !== -1 ||
-    v.indexOf('disponible') !== -1 ||
-    v.indexOf('en service') !== -1 ||
-    v.indexOf('active') !== -1 ||
-    v.indexOf('résolu') !== -1 ||
-    v.indexOf('décollé') !== -1
-  ) {
-    return 'badge green';
-  }
-  if (v.indexOf('embarquement') !== -1 || v.indexOf('en intervention') !== -1) {
-    return 'badge blue';
-  }
-  if (v.indexOf('retard') !== -1 || v.indexOf('maintenance') !== -1 || v.indexOf('ouvert') !== -1) {
-    return 'badge orange';
-  }
+  const status = String(value || '').toLowerCase();
+  if (status.includes('maintenance') || status.includes('fermé') || status.includes('suspendue') ||
+      status.includes('immobilisé') || status.includes('occupée')) return 'badge red';
+  if (status.includes('disponible') || status.includes('actif') || status.includes('active') ||
+      status.includes('en service') || status.includes('résolu') || status.includes('décollé') ||
+      status.includes("à l'heure")) return 'badge green';
+  if (status.includes('embarquement')) return 'badge blue';
+  if (status.includes('retard') || status.includes('ouvert')) return 'badge orange';
   return 'badge';
 }
 
+export function getGateStatus(gate, data) {
+  if (gate.status === 'Maintenance') return 'Maintenance';
+  return data.flights.some(function (flight) {
+    return flight.gateId === gate.id && flight.status !== 'Décollé';
+  }) ? 'Occupée' : 'Disponible';
+}
+
 export function filterAndSortRecords(records, config, state) {
-  const query = String(state.search || '').trim().toLowerCase();
-  const filtered = [];
-
-  for (let i = 0; i < records.length; i++) {
-    const item = records[i];
-    let keep = true;
-
-    for (let j = 0; j < config.filters.length; j++) {
-      const f = config.filters[j];
-      const selected = state.filters[f.field];
-      if (selected && selected !== 'ALL' && String(item[f.field]) !== selected) {
-        keep = false;
-        break;
-      }
-    }
-
-    if (keep && query) {
-      let match = false;
-      const values = Object.values(item);
-      for (let k = 0; k < values.length; k++) {
-        if (String(values[k] || '').toLowerCase().indexOf(query) !== -1) {
-          match = true;
-          break;
-        }
-      }
-      keep = match;
-    }
-
-    if (keep) {
-      filtered.push(item);
-    }
-  }
-
-  const sortInfo = state.sort || config.defaultSort;
-  const field = sortInfo.field;
-  const factor = sortInfo.direction === 'desc' ? -1 : 1;
-
-  filtered.sort(function (a, b) {
-    const valA = a[field];
-    const valB = b[field];
-    if (typeof valA === 'number' && typeof valB === 'number') {
-      return (valA - valB) * factor;
-    }
-    return String(valA || '').localeCompare(String(valB || ''), 'fr') * factor;
+  const query = String(state.search || '').trim().toLocaleLowerCase();
+  const filtered = records.filter(function (item) {
+    const matchesFilters = config.filters.every(function (filter) {
+      const selected = state.filters[filter.field];
+      return !selected || selected === 'ALL' || String(item[filter.field] || '') === selected;
+    });
+    if (!matchesFilters) return false;
+    if (!query) return true;
+    return Object.values(item).some(function (value) {
+      return String(value === undefined || value === null ? '' : value)
+        .toLocaleLowerCase().includes(query);
+    });
   });
-
+  const sort = state.sort || config.defaultSort;
+  const direction = sort.direction === 'desc' ? -1 : 1;
+  filtered.sort(function (a, b) {
+    const left = a[sort.field];
+    const right = b[sort.field];
+    if (typeof left === 'number' && typeof right === 'number') return (left - right) * direction;
+    return String(left || '').localeCompare(String(right || ''), 'fr') * direction;
+  });
   return filtered;
 }
 
@@ -282,135 +223,156 @@ export function paginateRecords(records, page, pageSize) {
   const currentPage = Math.min(Math.max(1, page), totalPages);
   const startIndex = (currentPage - 1) * pageSize;
   const endIndex = Math.min(startIndex + pageSize, totalItems);
-
   return {
-    items: records.slice(startIndex, endIndex),
-    currentPage: currentPage,
-    totalPages: totalPages,
-    totalItems: totalItems,
-    startIndex: startIndex,
-    endIndex: endIndex
+    items: records.slice(startIndex, endIndex), currentPage, totalPages,
+    totalItems, startIndex, endIndex
   };
 }
 
 export function generateNextId(records, prefix) {
-  let maxNum = 0;
-  let padding = 0;
-  for (let i = 0; i < records.length; i++) {
-    const id = String(records[i].id || '');
-    const match = id.match(new RegExp('^' + prefix + '-(\\d+)$'));
-    if (!match) continue;
-    const num = Number(match[1]);
-    padding = Math.max(padding, match[1].length);
-    if (Number.isInteger(num) && num > maxNum) {
-      maxNum = num;
-    }
+  let max = 0;
+  let width = 0;
+  records.forEach(function (record) {
+    const match = String(record.id || '').match(new RegExp('^' + prefix + '-(\\d+)$'));
+    if (!match) return;
+    max = Math.max(max, Number(match[1]));
+    width = Math.max(width, match[1].length);
+  });
+  let next = prefix + '-' + String(max + 1).padStart(width || 3, '0');
+  while (records.some(function (record) { return record.id === next; })) {
+    max++;
+    next = prefix + '-' + String(max + 1).padStart(width || 3, '0');
   }
-  let nextNum = maxNum + 1;
-  let nextId = prefix + '-' + String(nextNum).padStart(padding, '0');
-  while (records.some(function (record) { return record.id === nextId; })) {
-    nextNum++;
-    nextId = prefix + '-' + String(nextNum).padStart(padding, '0');
-  }
-  return nextId;
+  return next;
 }
 
 export function validateEntityForm(config, formData, records, editingId, data) {
   const errors = {};
-  const existingRecords = Array.isArray(records) ? records : [];
-
-  for (let i = 0; i < config.fields.length; i++) {
-    const field = config.fields[i];
-    const raw = formData[field.name];
-    const text = raw === undefined || raw === null ? '' : String(raw).trim();
-
-    if (field.required && text === '') {
+  const existing = Array.isArray(records) ? records : [];
+  config.fields.forEach(function (field) {
+    const value = formData[field.name];
+    const text = Array.isArray(value) ? value.join(',') : String(value === undefined || value === null ? '' : value).trim();
+    if (field.required && !text) {
       errors[field.name] = 'Ce champ est obligatoire.';
-      continue;
+      return;
     }
-
+    if (!text) return;
     if (field.type === 'number') {
-      const num = Number(raw);
-      if (text === '' || isNaN(num)) {
-        errors[field.name] = 'Veuillez entrer un nombre valide.';
-      } else if (!Number.isFinite(num) || !Number.isInteger(num)) {
-        errors[field.name] = 'Veuillez entrer un nombre entier valide.';
-      } else if (field.min !== undefined && num < field.min) {
-        errors[field.name] = 'Minimum autorisé : ' + field.min + '.';
-      } else if (field.max !== undefined && num > field.max) {
-        errors[field.name] = 'Maximum autorisé : ' + field.max + '.';
+      const number = Number(value);
+      if (!Number.isInteger(number) || number < field.min || number > field.max) {
+        errors[field.name] = 'Entrez un entier entre ' + field.min + ' et ' + field.max + '.';
       }
+    } else if (field.codeType === 'airport' && !/^[A-Z]{3}$/.test(text)) {
+      errors[field.name] = 'Le code IATA d’un aéroport contient trois lettres majuscules.';
+    } else if (field.codeType === 'airline' && !/^[A-Z0-9]{2}$/.test(text)) {
+      errors[field.name] = 'Le code IATA d’une compagnie contient deux caractères alphanumériques.';
     } else if (field.type === 'select' && !field.options.includes(text)) {
-      errors[field.name] = 'Veuillez sélectionner une valeur valide.';
+      errors[field.name] = 'Choisissez une valeur valide.';
     } else if (field.type === 'reference' &&
-        !getReferenceOptions(field, data || {}, formData, editingId).some(function (option) {
+        !getReferenceOptions(field, data, formData, editingId).some(function (option) {
           return option.value === text;
         })) {
-      errors[field.name] = 'Veuillez sélectionner une référence valide.';
+      errors[field.name] = 'Choisissez une référence valide.';
+    } else if (field.type === 'terminals') {
+      if (!Array.isArray(value) || !value.length ||
+          value.some(function (terminal) { return !terminal || terminal.length > 12; }) ||
+          new Set(value.map(function (terminal) { return terminal.toUpperCase(); })).size !== value.length) {
+        errors[field.name] = 'Saisissez des terminaux uniques, séparés par des virgules.';
+      }
+    } else if (field.type === 'terminal') {
+      const airport = data.airports.find(function (item) { return item.id === formData[field.formField]; });
+      if (!airport || !airport.terminals.includes(text)) errors[field.name] = 'Choisissez un terminal de cet aéroport.';
+    }
+  });
+
+  (config.uniqueFields || []).forEach(function (field) {
+    const value = String(formData[field] || '').trim().toLocaleLowerCase();
+    if (value && existing.some(function (record) {
+      return record.id !== editingId && String(record[field] || '').trim().toLocaleLowerCase() === value;
+    })) errors[field] = 'Cette valeur existe déjà.';
+  });
+
+  if (config.key === 'flights' && data) {
+    const plane = data.aircraft.find(function (item) { return item.id === formData.aircraftId; });
+    const airline = data.airlines.find(function (item) { return item.id === formData.airlineId; });
+    const airport = data.airports.find(function (item) { return item.id === formData.airportId; });
+    if (plane && plane.airlineId !== formData.airlineId) errors.aircraftId = 'Cet aéronef appartient à une autre compagnie.';
+    if (airline && airline.status !== 'Active' && formData.airlineId !== (existing.find(function (item) { return item.id === editingId; }) || {}).airlineId) {
+      errors.airlineId = 'Une nouvelle affectation doit utiliser une compagnie active.';
+    }
+    if (airport && airport.status !== 'Actif' && formData.airportId !== (existing.find(function (item) { return item.id === editingId; }) || {}).airportId) {
+      errors.airportId = 'Une nouvelle affectation doit utiliser un aéroport actif.';
+    }
+    if (formData.gateId && data.flights.some(function (flight) {
+      return flight.id !== editingId && flight.status !== 'Décollé' &&
+        flight.gateId === formData.gateId && formData.status !== 'Décollé';
+    })) errors.gateId = 'Cette porte est déjà affectée à un autre vol non décollé.';
+    if (formData.gateId) {
+      const gate = data.gates.find(function (item) { return item.id === formData.gateId; });
+      if (gate && gate.airportId !== formData.airportId) errors.gateId = 'La porte doit appartenir à l’aéroport choisi.';
     }
   }
 
-  for (const fieldName of config.uniqueFields || []) {
-    const value = String(formData[fieldName] || '').trim().toLocaleLowerCase();
-    if (value && existingRecords.some(function (record) {
-      return record.id !== editingId &&
-        String(record[fieldName] || '').trim().toLocaleLowerCase() === value;
-    })) {
-      errors[fieldName] = 'Cette valeur existe déjà.';
+  if (config.key === 'gates' && data) {
+    const assigned = data.flights.filter(function (flight) { return flight.gateId === editingId; });
+    if (formData.status === 'Maintenance' && assigned.some(function (flight) { return flight.status !== 'Décollé'; })) {
+      errors.status = 'Réaffectez les vols non décollés avant la maintenance.';
+    }
+    if (assigned.length && assigned.some(function (flight) {
+      return flight.airportId !== formData.airportId || flight.terminal !== formData.terminal;
+    })) errors.airportId = 'La porte est utilisée par un vol : son aéroport et son terminal ne peuvent pas changer.';
+  }
+
+  if (config.key === 'airports' && editingId && data) {
+    const assignedGates = data.gates.filter(function (gate) { return gate.airportId === editingId; });
+    if (assignedGates.some(function (gate) { return !formData.terminals.includes(gate.terminal); })) {
+      errors.terminals = 'Un terminal ne peut pas être retiré tant qu’une porte l’utilise.';
+    }
+    if (formData.status === 'Fermé' && data.flights.some(function (flight) {
+      return flight.airportId === editingId && flight.status !== 'Décollé';
+    })) errors.status = 'Réaffectez ou terminez les vols avant de fermer cet aéroport.';
+  }
+
+  if (config.key === 'airlines' && editingId && data && formData.status === 'Suspendue' &&
+      data.flights.some(function (flight) {
+        return flight.airlineId === editingId && flight.status !== 'Décollé';
+      })) {
+    errors.status = 'Terminez ou réaffectez les vols avant de suspendre cette compagnie.';
+  }
+
+  if (config.key === 'aircraft' && data) {
+    const assigned = data.flights.filter(function (flight) { return flight.aircraftId === editingId; });
+    if (formData.status !== 'En service' && assigned.some(function (flight) { return flight.status !== 'Décollé'; })) {
+      errors.status = 'Réaffectez les vols non décollés avant de retirer cet aéronef du service.';
+    }
+    if (assigned.some(function (flight) { return flight.airlineId !== formData.airlineId; })) {
+      errors.airlineId = 'Cet aéronef est utilisé par un vol de cette compagnie.';
     }
   }
 
-  if (config.key === 'gates' && editingId && data) {
-    const assignedFlights = (data.flights || []).filter(function (flight) {
-      return flight.gateId === editingId;
-    });
-    if (assignedFlights.some(function (flight) { return flight.airport !== formData.airport; })) {
-      errors.airport = 'Cette porte est déjà associée à un vol dans un autre aéroport.';
-    }
-    if (formData.status === 'Maintenance' &&
-        assignedFlights.some(function (flight) { return flight.status !== 'Décollé'; })) {
-      errors.status = 'Réaffectez les vols à traiter avant de mettre cette porte en maintenance.';
-    }
-  }
-
-  return {
-    isValid: Object.keys(errors).length === 0,
-    errors: errors
-  };
+  return { isValid: Object.keys(errors).length === 0, errors: errors };
 }
 
 export function exportRecordsToCsv(records, config) {
-  const headers = ['id'];
-  for (let i = 0; i < config.columns.length; i++) {
-    if (config.columns[i].key !== 'id') {
-      headers.push(config.columns[i].key);
-    }
+  const headers = ['id'].concat(config.columns.filter(function (column) {
+    return column.key !== 'id';
+  }).map(function (column) { return column.key; }));
+  function escapeCsv(value) {
+    let text = value === undefined || value === null ? '' : String(value);
+    if (/^[\u0000-\u0020\u007f\s]*[=+\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
   }
-
-  function escapeCsv(val) {
-    let text = val === undefined || val === null ? '' : String(val);
-    if (/^[\s]*[=+\-@]/.test(text)) {
-      text = "'" + text;
-    }
-    return '"' + text.split('"').join('""') + '"';
-  }
-
   const lines = [headers.map(escapeCsv).join(',')];
-  for (let i = 0; i < records.length; i++) {
-    const row = records[i];
-    const cells = headers.map(function (key) {
-      return escapeCsv(row[key]);
-    });
-    lines.push(cells.join(','));
-  }
-
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  records.forEach(function (record) {
+    lines.push(headers.map(function (field) { return escapeCsv(record[field]); }).join(','));
+  });
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = config.csvFilename;
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  link.remove();
   window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }
